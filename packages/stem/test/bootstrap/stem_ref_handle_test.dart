@@ -254,7 +254,7 @@ void main() {
         handle.run('x', timeout: const Duration(seconds: 10)),
         throwsA(
           predicate(
-            (Object? error) =>
+            (error) =>
                 error is ArgumentError &&
                 error.toString().contains('ref.missing'),
             'ArgumentError naming the unregistered workflow',
