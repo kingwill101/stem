@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - Add the simple app surface: `StemApp.memory`/`StemApp.task` handles,
   `StemWorkflowApp.memory`/`workflow` closure handles with `ctx.step`/

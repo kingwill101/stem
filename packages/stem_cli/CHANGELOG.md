@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - **Breaking:** `worker revoke|shutdown|pause|resume` and `wf cancel|rewind`
   now require `--yes` confirmation (exit 64 before touching any store),

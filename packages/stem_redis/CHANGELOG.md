@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Report `supportsDurableBroadcastFanout: true` (durable broadcast streams
   were implemented but the capability defaulted to `false`).

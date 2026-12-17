@@ -27,3 +27,8 @@ dependency_overrides:
   # which requires test_api 0.7.13. Keep this override at the workspace root
   # only; it is not part of any published package's consumer resolution.
   test_api: 0.7.13
+  # CI's floating Flutter stable re-resolves past the lockfile (its SDK
+  # is older than the lock's), and test_core 0.6.22+ breaks against the
+  # test_api pin above ("Type 'Suite' not found"). Pin the pair that
+  # test_api 0.7.13 was resolved with so fresh resolves stay compatible.
+  test_core: 0.6.19

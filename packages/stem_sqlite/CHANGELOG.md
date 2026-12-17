@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Add `sqliteStemApp(File)`: single-file app factory with migrations on open
   and an embedded worker by default.

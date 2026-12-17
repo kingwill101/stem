@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - `StemFlutter.createApp` gains `scheduleStore`, `timezoneResolver`, and
   `embedBeat` passthroughs for one-call named-timezone schedule registration.
