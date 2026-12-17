@@ -513,6 +513,13 @@ class _WorkflowShowCommand extends Command<int> {
         return 64;
       }
       final detail = await workflowContext.runtime.viewRunDetail(runId);
+      String? definitionKind;
+      for (final entry in workflowContext.runtime.workflowManifest()) {
+        if (entry.name == state.workflow) {
+          definitionKind = entry.kind.name;
+          break;
+        }
+      }
       if (jsonOutput) {
         dependencies.out.writeln(
           jsonEncode(
@@ -521,6 +528,7 @@ class _WorkflowShowCommand extends Command<int> {
                   'run': {
                     'runId': state.id,
                     'workflow': state.workflow,
+                    'definitionKind': definitionKind,
                     'status': state.status.name,
                     'cursor': state.cursor,
                     'params': state.params,
@@ -536,7 +544,11 @@ class _WorkflowShowCommand extends Command<int> {
           ),
         );
       } else {
-        _renderRunDetails(state, detail?.checkpoints ?? const []);
+        _renderRunDetails(
+          state,
+          detail?.checkpoints ?? const [],
+          kind: definitionKind,
+        );
       }
       return 0;
     } catch (error, stackTrace) {
@@ -553,12 +565,14 @@ class _WorkflowShowCommand extends Command<int> {
 
   void _renderRunDetails(
     RunState state,
-    List<WorkflowCheckpointView> checkpoints,
-  ) {
+    List<WorkflowCheckpointView> checkpoints, {
+    String? kind,
+  }) {
     final out = dependencies.out;
     out
       ..writeln('Run: ${state.id}')
       ..writeln('Workflow: ${state.workflow}')
+      ..writeln('Definition Kind: ${kind ?? 'unknown (not in CLI registry)'}')
       ..writeln('Status: ${state.status.name}')
       ..writeln('Cursor: ${state.cursor}')
       ..writeln('Wait Topic: ${state.waitTopic ?? '-'}')
@@ -594,7 +608,14 @@ class _WorkflowShowCommand extends Command<int> {
 }
 
 class _WorkflowCancelCommand extends Command<int> {
-  _WorkflowCancelCommand(this.dependencies);
+  _WorkflowCancelCommand(this.dependencies) {
+    argParser.addFlag(
+      'yes',
+      defaultsTo: false,
+      negatable: false,
+      help: 'Confirm this mutating control operation.',
+    );
+  }
 
   final StemCommandDependencies dependencies;
 
@@ -602,7 +623,8 @@ class _WorkflowCancelCommand extends Command<int> {
   final String name = 'cancel';
 
   @override
-  final String description = 'Cancel a workflow run.';
+  final String description =
+      'Cancel a workflow run. (Control: mutating; requires --yes.)';
 
   @override
   Future<int> run() async {
@@ -610,6 +632,11 @@ class _WorkflowCancelCommand extends Command<int> {
     final runId = args.rest.isNotEmpty ? args.rest.first : null;
     if (runId == null || runId.isEmpty) {
       dependencies.err.writeln('Missing workflow run identifier.');
+      return 64;
+    }
+    final confirmed = args['yes'] as bool? ?? false;
+    if (!confirmed) {
+      dependencies.err.writeln('Cancel requires --yes confirmation.');
       return 64;
     }
     WorkflowCliContext? workflowContext;
@@ -633,7 +660,14 @@ class _WorkflowCancelCommand extends Command<int> {
 
 class _WorkflowRewindCommand extends Command<int> {
   _WorkflowRewindCommand(this.dependencies) {
-    argParser.addOption('step', help: 'Step name to rewind before.');
+    argParser
+      ..addOption('step', help: 'Step name to rewind before.')
+      ..addFlag(
+        'yes',
+        defaultsTo: false,
+        negatable: false,
+        help: 'Confirm this mutating control operation.',
+      );
   }
 
   final StemCommandDependencies dependencies;
@@ -642,7 +676,9 @@ class _WorkflowRewindCommand extends Command<int> {
   final String name = 'rewind';
 
   @override
-  final String description = 'Rewind a workflow to a prior checkpoint.';
+  final String description =
+      'Rewind a workflow to a prior checkpoint. '
+      '(Control: mutating; requires --yes.)';
 
   @override
   Future<int> run() async {
@@ -657,6 +693,11 @@ class _WorkflowRewindCommand extends Command<int> {
       dependencies.err.writeln(
         'Usage: stem wf rewind <runId> --step <stepName>',
       );
+      return 64;
+    }
+    final confirmed = args['yes'] as bool? ?? false;
+    if (!confirmed) {
+      dependencies.err.writeln('Rewind requires --yes confirmation.');
       return 64;
     }
     WorkflowCliContext? workflowContext;

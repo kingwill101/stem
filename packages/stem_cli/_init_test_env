@@ -26,8 +26,14 @@ echo "Starting Redis/Postgres test services (docker compose)..."
 STEM_TEST_REDIS_TLS_PORT="${STEM_TEST_REDIS_TLS_PORT:-56380}"
 STEM_TEST_REDIS_MTLS_PORT="${STEM_TEST_REDIS_MTLS_PORT:-56381}"
 export STEM_TEST_REDIS_TLS_PORT STEM_TEST_REDIS_MTLS_PORT
-docker compose -f "$COMPOSE_FILE" up -d --build --force-recreate --wait --wait-timeout 60 \
-  postgres postgres_tls redis redis_tls redis_mtls
+if ! docker compose -f "$COMPOSE_FILE" up -d --build --force-recreate --wait --wait-timeout 60 \
+  postgres postgres_tls redis redis_tls redis_mtls; then
+  echo "Test services failed to become healthy; container status and logs:" >&2
+  docker compose -f "$COMPOSE_FILE" ps >&2 || true
+  docker compose -f "$COMPOSE_FILE" logs --tail=100 \
+    postgres postgres_tls redis redis_tls redis_mtls >&2 || true
+  if [ "$SOURCED" -eq 1 ]; then return 1; else exit 1; fi
+fi
 
 REDIS_URL="redis://127.0.0.1:56379"
 POSTGRES_URL="postgresql://postgres:postgres@127.0.0.1:65432/stem_test"

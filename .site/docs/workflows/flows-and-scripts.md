@@ -23,7 +23,9 @@ is that for script workflows those are **checkpoints**, not the plan itself.
 
 Neither model is deprecated. `HostedWorkflow` is a separate, function-first
 facade that lowers into the script runtime; use it when that is the authoring
-surface you want. Use the lower-level models here when you need direct control
+surface you want. Closure workflows (`StemWorkflowApp.workflow`) are also
+script-model executions — `ctx.step` calls are the checkpoints described
+here. Use the lower-level models here when you need direct control
 over definitions, contexts, or registration.
 
 ## Flow example

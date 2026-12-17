@@ -24,6 +24,7 @@ import 'package:stem/src/workflow/core/event_bus.dart';
 import 'package:stem/src/workflow/core/flow.dart';
 import 'package:stem/src/workflow/core/run_state.dart';
 import 'package:stem/src/workflow/core/workflow_cancellation_policy.dart';
+import 'package:stem/src/workflow/core/workflow_clock.dart';
 import 'package:stem/src/workflow/core/workflow_definition.dart';
 import 'package:stem/src/workflow/core/workflow_event_ref.dart';
 import 'package:stem/src/workflow/core/workflow_ref.dart';
@@ -710,6 +711,8 @@ class StemWorkflowApp
     TaskPayloadEncoder argsEncoder = const JsonTaskPayloadEncoder(),
     Iterable<TaskPayloadEncoder> additionalEncoders = const [],
     bool ownsStemApp = false,
+    String namespace = 'stem',
+    WorkflowClock? clock,
   }) async {
     final effectiveModule =
         StemModule.combine(module: module, modules: modules) ?? stemApp?.module;
@@ -727,7 +730,8 @@ class StemWorkflowApp
     final appInstance =
         stemApp ??
         await StemApp.create(
-          broker: broker ?? StemBrokerFactory.inMemory(),
+          broker: broker ?? StemBrokerFactory.inMemory(namespace: namespace),
+          namespace: namespace,
           backend: backend ?? StemBackendFactory.inMemory(),
           workerConfig: resolvedWorkerConfig,
           encoderRegistry: encoderRegistry,
@@ -749,6 +753,7 @@ class StemWorkflowApp
     final eventBus = await busFactory.create(store);
 
     final runtime = WorkflowRuntime(
+      clock: clock ?? const SystemWorkflowClock(),
       stem: appInstance.stem,
       store: store,
       eventBus: eventBus,
@@ -819,6 +824,8 @@ class StemWorkflowApp
     TaskPayloadEncoder resultEncoder = const JsonTaskPayloadEncoder(),
     TaskPayloadEncoder argsEncoder = const JsonTaskPayloadEncoder(),
     Iterable<TaskPayloadEncoder> additionalEncoders = const [],
+    String namespace = 'stem',
+    WorkflowClock? clock,
   }) {
     return StemWorkflowApp.create(
       module: module,
@@ -842,7 +849,69 @@ class StemWorkflowApp
       resultEncoder: resultEncoder,
       argsEncoder: argsEncoder,
       additionalEncoders: additionalEncoders,
+      namespace: namespace,
+      clock: clock,
     );
+  }
+
+  /// Creates a single-process in-memory workflow app and, by default,
+  /// starts the workflow runtime and embedded worker immediately.
+  ///
+  /// This mirrors `StemApp.memory`: producer, worker, and workflow runtime
+  /// share one registry by construction. State is process-local and does
+  /// not survive process death; delivery is at-least-once, not
+  /// exactly-once. Pass [autoStart] `false` to start explicitly later.
+  static Future<StemWorkflowApp> memory({
+    StemModule? module,
+    Iterable<StemModule> modules = const [],
+    Iterable<WorkflowDefinition> workflows = const [],
+    Iterable<Flow> flows = const [],
+    Iterable<WorkflowScript> scripts = const [],
+    Iterable<TaskHandler<Object?>> tasks = const [],
+    StemWorkerConfig workerConfig = const StemWorkerConfig(queue: 'workflow'),
+    String? continuationQueue,
+    String? executionQueue,
+    Duration pollInterval = const Duration(milliseconds: 500),
+    Duration leaseExtension = const Duration(seconds: 30),
+    WorkflowRegistry? workflowRegistry,
+    WorkflowIntrospectionSink? introspectionSink,
+    TaskPayloadEncoderRegistry? encoderRegistry,
+    TaskPayloadEncoder resultEncoder = const JsonTaskPayloadEncoder(),
+    TaskPayloadEncoder argsEncoder = const JsonTaskPayloadEncoder(),
+    Iterable<TaskPayloadEncoder> additionalEncoders = const [],
+    String namespace = 'stem',
+    WorkflowClock? clock,
+    bool autoStart = true,
+  }) async {
+    final app = await inMemory(
+      module: module,
+      modules: modules,
+      workflows: workflows,
+      flows: flows,
+      scripts: scripts,
+      tasks: tasks,
+      workerConfig: workerConfig,
+      continuationQueue: continuationQueue,
+      executionQueue: executionQueue,
+      pollInterval: pollInterval,
+      leaseExtension: leaseExtension,
+      workflowRegistry: workflowRegistry,
+      introspectionSink: introspectionSink,
+      encoderRegistry: encoderRegistry,
+      resultEncoder: resultEncoder,
+      argsEncoder: argsEncoder,
+      additionalEncoders: additionalEncoders,
+      namespace: namespace,
+      clock: clock,
+    );
+    if (!autoStart) return app;
+    try {
+      await app.start();
+    } on Object {
+      await app.close();
+      rethrow;
+    }
+    return app;
   }
 
   /// Creates a workflow app from a single backend URL plus adapter wiring.

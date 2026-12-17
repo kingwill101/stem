@@ -47,9 +47,15 @@ class StemBrokerFactory extends StemResourceFactory<QueueBroker> {
   StemBrokerFactory({required super.create, super.dispose});
 
   /// Creates an in-memory broker factory.
-  factory StemBrokerFactory.inMemory() {
+  factory StemBrokerFactory.inMemory({
+    String namespace = 'stem',
+    Duration defaultVisibilityTimeout = const Duration(seconds: 30),
+  }) {
     return StemBrokerFactory(
-      create: () async => InMemoryBroker(),
+      create: () async => InMemoryBroker(
+        namespace: namespace,
+        defaultVisibilityTimeout: defaultVisibilityTimeout,
+      ),
       dispose: (broker) => broker.close(),
     );
   }

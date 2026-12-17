@@ -118,6 +118,7 @@ class BrokerCapabilities {
     required this.supportsPriorityOrdering,
     this.deliveryGuarantee = BrokerDeliveryGuarantee.unknown,
     this.supportsBroadcastFanout = false,
+    this.supportsDurableBroadcastFanout = false,
     this.supportsQueueInspection = false,
     this.supportsLeaseExtension = false,
     this.supportsDeadLettering = false,
@@ -134,7 +135,20 @@ class BrokerCapabilities {
   final bool supportsPriorityOrdering;
 
   /// Whether one published broadcast message is delivered to each subscriber.
+  ///
+  /// This says nothing about durability: an adapter may fan out only to
+  /// subscribers active in the current process. Check
+  /// [supportsDurableBroadcastFanout] before relying on delivery across
+  /// processes or restarts.
   final bool supportsBroadcastFanout;
+
+  /// Whether broadcast fan-out is persisted by the broker so delivery
+  /// survives process death and reaches subscribers in other processes.
+  ///
+  /// Ephemeral in-process fan-out (for example SQLite or in-memory
+  /// adapters) reports `false` here even when [supportsBroadcastFanout]
+  /// is `true`.
+  final bool supportsDurableBroadcastFanout;
 
   /// Whether pending and in-flight queue counts are available.
   final bool supportsQueueInspection;

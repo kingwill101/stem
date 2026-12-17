@@ -58,6 +58,20 @@ void main() {
       );
     });
 
+    test('verify fails for a truncated signature', () async {
+      final envelope = Envelope(name: 'demo.task', args: const {'value': 1});
+      final signed = await signer.sign(envelope);
+      final digest = base64.decode(signed.headers[signatureHeader]!);
+      final headers = Map<String, String>.from(signed.headers)
+        ..[signatureHeader] = base64.encode(digest.sublist(0, 8));
+      final mutated = signed.copyWith(headers: headers);
+
+      await expectLater(
+        signer.verify(mutated),
+        throwsA(isA<SignatureVerificationException>()),
+      );
+    });
+
     test('verify fails for unknown key', () async {
       final envelope = Envelope(name: 'demo.task', args: const {});
       final signed = await signer.sign(envelope);

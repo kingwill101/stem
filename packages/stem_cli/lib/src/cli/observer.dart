@@ -75,15 +75,22 @@ class ObserveQueuesCommand extends Command<int> {
     final err = dependencies.err;
     final path = argResults!['file'] as String?;
     ObservabilityReport report;
+    String? liveHeader;
     if (path == null) {
       try {
-        report = await _loadLiveReport(dependencies, includeQueues: true);
+        (report, liveHeader) = await _loadLiveReport(
+          dependencies,
+          includeQueues: true,
+        );
       } catch (error) {
         err.writeln('Failed to load live queue snapshot: $error');
         return 64;
       }
     } else {
       report = ObservabilityReport.fromFile(path);
+    }
+    if (path == null) {
+      out.writeln(liveHeader);
     }
     if (report.queues.isEmpty) {
       out.writeln('No queue data.');
@@ -125,15 +132,22 @@ class ObserveWorkersCommand extends Command<int> {
     final err = dependencies.err;
     final path = argResults!['file'] as String?;
     ObservabilityReport report;
+    String? liveHeader;
     if (path == null) {
       try {
-        report = await _loadLiveReport(dependencies, includeWorkers: true);
+        (report, liveHeader) = await _loadLiveReport(
+          dependencies,
+          includeWorkers: true,
+        );
       } catch (error) {
         err.writeln('Failed to load live worker snapshot: $error');
         return 64;
       }
     } else {
       report = ObservabilityReport.fromFile(path);
+    }
+    if (path == null) {
+      out.writeln(liveHeader);
     }
     if (report.workers.isEmpty) {
       out.writeln('No worker data.');
@@ -175,15 +189,22 @@ class ObserveDlqCommand extends Command<int> {
     final err = dependencies.err;
     final path = argResults!['file'] as String?;
     ObservabilityReport report;
+    String? liveHeader;
     if (path == null) {
       try {
-        report = await _loadLiveReport(dependencies, includeDlq: true);
+        (report, liveHeader) = await _loadLiveReport(
+          dependencies,
+          includeDlq: true,
+        );
       } catch (error) {
         err.writeln('Failed to load live DLQ snapshot: $error');
         return 64;
       }
     } else {
       report = ObservabilityReport.fromFile(path);
+    }
+    if (path == null) {
+      out.writeln(liveHeader);
     }
     if (report.dlq.isEmpty) {
       out.writeln('Dead letter queue is empty.');
@@ -202,7 +223,7 @@ class ObserveDlqCommand extends Command<int> {
   }
 }
 
-Future<ObservabilityReport> _loadLiveReport(
+Future<(ObservabilityReport, String)> _loadLiveReport(
   StemCommandDependencies dependencies, {
   bool includeQueues = false,
   bool includeWorkers = false,
@@ -223,14 +244,40 @@ Future<ObservabilityReport> _loadLiveReport(
     final dlqSnapshots = includeDlq
         ? await _loadDlqSnapshots(context.broker, queues)
         : const <DlqEntrySnapshot>[];
-    return ObservabilityReport(
+    final report = ObservabilityReport(
       queues: queueSnapshots,
       workers: workerSnapshots,
       dlq: dlqSnapshots,
     );
+    return (report, _liveHeader(config, dependencies, context.broker));
   } finally {
     await context.dispose();
   }
+}
+
+/// One-line provenance for live observe output so an empty result is
+/// diagnosable in one screen: which broker/store was queried, under
+/// which control namespace, and which broadcast semantics the adapter
+/// actually guarantees (`Fanout: broadcast= ephemeral|none
+/// durable=yes|no`). Snapshot (``--file``) mode prints no header.
+String _liveHeader(
+  StemConfig config,
+  StemCommandDependencies dependencies,
+  Broker broker,
+) {
+  final namespace =
+      dependencies.environment['STEM_NAMESPACE']?.trim().isNotEmpty == true
+      ? dependencies.environment['STEM_NAMESPACE']!.trim()
+      : 'stem';
+  final backend = config.resultBackendUrl ?? '(none)';
+  final capabilities = broker.capabilities;
+  final fanout = capabilities.supportsBroadcastFanout
+      ? (capabilities.supportsDurableBroadcastFanout
+            ? 'broadcast=yes durable=yes'
+            : 'broadcast=yes durable=no (ephemeral)')
+      : 'broadcast=no durable=no';
+  return 'Broker: ${config.brokerUrl} | Backend: $backend | '
+      'Namespace: $namespace | Fanout: $fanout';
 }
 
 Future<Set<String>> _discoverQueues(

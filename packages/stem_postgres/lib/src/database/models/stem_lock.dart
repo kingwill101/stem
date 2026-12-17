@@ -19,8 +19,9 @@ class StemLock extends Model<StemLock> {
   @OrmField(columnName: 'key', isPrimaryKey: true)
   final String key;
 
-  /// Namespace that owns the lock.
-  @OrmField(columnName: 'namespace')
+  /// Namespace that owns the lock. Part of the composite primary key
+  /// `(namespace, key)` — see the namespace-key PK migration.
+  @OrmField(columnName: 'namespace', isPrimaryKey: true)
   final String namespace;
 
   /// Owner identifier for the lock.

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:stem/src/core/payload_codec.dart';
 import 'package:stem/src/core/payload_codec_registry.dart';
 import 'package:stem/src/workflow/core/workflow_definition.dart';
 import 'package:stem/src/workflow/core/workflow_event_ref.dart';
@@ -103,6 +104,8 @@ final class HostedWorkflowContext {
   final PayloadCodecRegistry _codecs;
   final Map<String, HostedCompensationDefinition> _compensations;
 
+  int _autoNameCounter = 0;
+
   /// Persisted run identifier.
   String get runId => _script.runId;
 
@@ -184,6 +187,40 @@ final class HostedWorkflowContext {
     });
   }
 
+  /// Closure-vocabulary alias of [sleep] with the argument order used by
+  /// `StemWorkflowContext.sleep`: duration first, optional pinned
+  /// checkpoint [name] (auto-named `sleep-N` in call order when omitted).
+  Future<void> sleepFor(Duration duration, {String? name}) {
+    return sleep(name ?? 'sleep-${_autoNameCounter++}', duration);
+  }
+
+  /// Closure-vocabulary event wait, mirroring
+  /// `StemWorkflowContext.waitSignal` transport: scalar payloads travel
+  /// under one `value` key, so pair with `StemWorkflowApp.emitSignal`.
+  ///
+  /// Unlike [awaitEvent], no explicit checkpoint name or
+  /// [WorkflowEventRef] is needed; the checkpoint is auto-named
+  /// `wait-N-<topic>` in call order. Prefer [awaitEvent] when checkpoint
+  /// identity must be pinned by hand.
+  Future<T> waitSignal<T>(
+    String topic, {
+    Duration? timeout,
+    DateTime? deadline,
+    Codec<T, Object?>? codec,
+  }) {
+    final selected = codec ?? _codecs.codecFor<T>();
+    final ref = WorkflowEventRef<T>(
+      topic: topic,
+      codec: _wrapHostedSignalCodec(selected),
+    );
+    return awaitEvent<T>(
+      'wait-${_autoNameCounter++}-$topic',
+      ref,
+      deadline:
+          deadline ?? (timeout == null ? null : DateTime.now().add(timeout)),
+    );
+  }
+
   /// Waits at a named checkpoint for an existing typed event topic.
   ///
   /// Event codecs must encode to a string-keyed map. The raw map is
@@ -235,4 +272,15 @@ final class HostedWorkflowContext {
     }
     return stored['value'];
   }
+}
+
+/// Mirrors the scalar-signal envelope of `StemWorkflowContext.waitSignal`
+/// (see `stem_workflow_handle.dart`) so hosted and closure surfaces share
+/// one event transport.
+Codec<T, Object?> _wrapHostedSignalCodec<T>(Codec<T, Object?> selected) {
+  return PayloadCodec<T>(
+    encode: (value) => {'value': selected.encode(value)},
+    decode: (payload) =>
+        selected.decode(payload is Map ? payload['value'] : payload),
+  );
 }

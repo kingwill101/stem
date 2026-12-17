@@ -8,9 +8,12 @@ library;
 
 export 'src/bootstrap/factories.dart';
 export 'src/bootstrap/stem_app.dart';
+export 'src/bootstrap/stem_canvas_handle.dart';
 export 'src/bootstrap/stem_client.dart';
 export 'src/bootstrap/stem_module.dart';
 export 'src/bootstrap/stem_stack.dart';
+export 'src/bootstrap/stem_task_handle.dart';
+export 'src/bootstrap/stem_workflow_handle.dart';
 export 'src/bootstrap/workflow_app.dart';
 export 'src/canvas/canvas.dart';
 export 'src/core/contracts.dart'

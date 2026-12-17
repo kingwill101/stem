@@ -7,7 +7,19 @@ import 'package:stem_redis/stem_redis.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final url = Platform.environment['REDIS_URL'] ?? 'redis://127.0.0.1:56379/0';
+  final url =
+      Platform.environment['STEM_TEST_REDIS_URL'] ??
+      Platform.environment['REDIS_URL'];
+  if (url == null || url.isEmpty) {
+    test(
+      'redis concurrency regression requires STEM_TEST_REDIS_URL',
+      () {},
+      skip:
+          'Set STEM_TEST_REDIS_URL (or REDIS_URL) to run redis '
+          'concurrency regression tests.',
+    );
+    return;
+  }
   late Command command;
   late RedisWorkflowStore store;
   late FakeWorkflowClock clock;

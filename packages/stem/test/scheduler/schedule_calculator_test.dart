@@ -156,6 +156,21 @@ void main() {
       expect(local.hour, equals(9));
     });
 
+    test(
+      'non-UTC timezone without a resolver fails instead of firing in UTC',
+      () {
+        final calculator = ScheduleCalculator();
+        final entry = buildEntry(
+          spec: CronScheduleSpec(expression: '0 9 * * *'),
+        ).copyWith(timezone: 'Europe/London');
+
+        expect(
+          () => calculator.nextRun(entry, now, includeJitter: false),
+          throwsStateError,
+        );
+      },
+    );
+
     test('computes solar events after reference time', () {
       final resolver = ScheduleTimezoneResolver(tz.getLocation);
       final calculator = ScheduleCalculator(timezoneResolver: resolver);

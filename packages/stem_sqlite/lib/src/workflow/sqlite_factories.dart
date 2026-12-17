@@ -64,6 +64,63 @@ WorkflowStoreFactory sqliteWorkflowStoreFactory(File file) {
   );
 }
 
+/// Creates a single-process [StemApp] backed by SQLite files and, by
+/// default, starts its embedded worker immediately.
+///
+/// This is the zero-configuration application starting point: broker and
+/// result backend share the given [file] (matching `StemSqliteAdapter`'s
+/// single-file convention) unless [backendFile] is given, migrations run
+/// on open, and producer/worker share registration and serialization by
+/// construction. No server, environment variable, or Docker is needed.
+///
+/// Delivery is at-least-once, not exactly-once — external effects still
+/// need idempotency keys. Pass [autoStart] `false` for producer-only
+/// processes that must not embed a worker.
+Future<StemApp> sqliteStemApp(
+  File file, {
+  File? backendFile,
+  Iterable<TaskHandler<Object?>> tasks = const [],
+  StemModule? module,
+  StemWorkerConfig workerConfig = const StemWorkerConfig(),
+  Duration defaultVisibilityTimeout = const Duration(seconds: 30),
+  Duration pollInterval = const Duration(milliseconds: 250),
+  Duration sweeperInterval = const Duration(seconds: 10),
+  Duration deadLetterRetention = const Duration(days: 7),
+  Duration backendDefaultTtl = const Duration(days: 1),
+  Duration backendGroupDefaultTtl = const Duration(days: 1),
+  Duration backendHeartbeatTtl = const Duration(minutes: 1),
+  ScheduleTimezoneResolver? timezoneResolver,
+  bool autoStart = true,
+}) async {
+  final app = await StemApp.create(
+    module: module,
+    tasks: tasks,
+    broker: sqliteBrokerFactory(
+      file,
+      defaultVisibilityTimeout: defaultVisibilityTimeout,
+      pollInterval: pollInterval,
+      sweeperInterval: sweeperInterval,
+      deadLetterRetention: deadLetterRetention,
+    ),
+    backend: sqliteResultBackendFactory(
+      backendFile ?? file,
+      defaultTtl: backendDefaultTtl,
+      groupDefaultTtl: backendGroupDefaultTtl,
+      heartbeatTtl: backendHeartbeatTtl,
+    ),
+    workerConfig: workerConfig,
+    timezoneResolver: timezoneResolver,
+  );
+  if (!autoStart) return app;
+  try {
+    await app.start();
+  } on Object {
+    await app.shutdown();
+    rethrow;
+  }
+  return app;
+}
+
 /// Creates a [RevokeStoreFactory] backed by SQLite.
 RevokeStoreFactory sqliteRevokeStoreFactory(
   File file, {

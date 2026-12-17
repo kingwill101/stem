@@ -5,52 +5,39 @@ sidebar_position: 2
 slug: /getting-started/quick-start
 ---
 
-This is the shortest hosted-workflow example. It uses only memory, so it is
-safe to run locally but deliberately does not survive a process restart.
-
-This example targets the current source API and requires a Stem version that
-includes `WorkflowHost`. `dart pub add stem` resolves a published release, which
-may not include this API yet. Check that release's documentation first. To
-try the current source before publication, replace the `stem` dependency with
-a path dependency on your checkout:
-
-```yaml
-dependencies:
-  stem:
-    path: /absolute/path/to/stem/packages/stem
-```
-
-Run `dart pub get` after changing the dependency. Use a Dart 3.13+ SDK for the
-current source.
+Stem's front door is one app object: create it, define a task or workflow as
+a plain closure, run it, close it. No JSON plumbing, no code generation, no
+separate worker process to wire up. Everything below runs locally with the
+in-memory broker/backend — safe for demos and tests, but process-local:
+nothing survives a restart (see [Choosing a backend](./choosing-a-backend.md)
+for durable stores).
 
 ```bash
-dart create hosted_demo
-cd hosted_demo
+dart create quickstart_demo
+cd quickstart_demo
 dart pub add stem
 ```
 
-Replace `bin/hosted_demo.dart` with:
+Replace `bin/quickstart_demo.dart` with a task first:
 
 ```dart
 import 'package:stem/stem.dart';
 
-final greeting = HostedWorkflow<String, String>(
-  name: 'greeting',
-  run: (context, name) async {
-    final cleaned = await context.step('normalize-name', () => name.trim());
-    await context.sleep('small-pause', const Duration(milliseconds: 10));
-    return cleaned.isEmpty ? 'Hello, stranger!' : 'Hello, $cleaned!';
-  },
-);
-
 Future<void> main() async {
-  final host = await WorkflowHost.inMemory(workflows: [greeting]);
-  try {
-    final run = await host.submit(greeting, ' Ada ');
-    print('${run.id}: ${await run.result}'); // Hello, Ada!
-  } finally {
-    await host.close();
-  }
+  final app = await StemApp.memory();
+
+  final greet = app.task<String, String>(
+    'greet',
+    (name) async => 'Hello, $name',
+  );
+
+  final greeting = await greet.run(
+    'Ada',
+    timeout: const Duration(seconds: 5),
+  );
+  print(greeting); // Hello, Ada
+
+  await app.close();
 }
 ```
 
@@ -60,22 +47,54 @@ Run it:
 dart run
 ```
 
-`submit` persists and enqueues a run, returning a typed `HostedRun`. Accessing
-`result` observes the terminal result. A timeout on result observation (if you
-configure `resultTimeout`) does **not** cancel execution; call `observe` with
-the saved ID to watch again. `cancel()` is an explicit durable cancellation
-request and does not roll back an external side effect already performed.
+Workflows are the same shape — a plain async function with a `ctx` for
+durable steps, sleeps, and signal waits:
+
+```dart
+import 'package:stem/stem.dart';
+
+Future<void> main() async {
+  final app = await StemWorkflowApp.memory();
+
+  final greet = app.workflow<String, String>(
+    'greet',
+    (ctx, name) async => ctx.step('normalize-name', () => name.trim()),
+  );
+
+  final cleaned = await greet.run(' Ada ');
+  print('Hello, $cleaned!'); // Hello, Ada!
+
+  await greet.close();
+  await app.close();
+}
+```
+
+Both snippets are runnable as-is in this repository:
+`packages/stem/example/simple_memory_app.dart` and
+`packages/stem/example/simple_workflow_app.dart`.
+
+## Advanced layers
+
+The typed core underneath is unchanged and remains fully supported:
+
+- `HostedWorkflow` + `WorkflowHost` for hand-written workflow definitions
+  with explicit codecs and compensations.
+- `stem_builder` code generation (`@WorkflowDefn`/`@TaskDefn`) for
+  annotation-driven registration — an opt-in, not a prerequisite.
+- Redis/Postgres/SQLite adapters behind the same app API when you outgrow
+  the in-memory default.
 
 ## Important boundaries
 
 The in-memory broker, backend, and workflow store are process-local. They are
 excellent for a demo and tests, but nothing can be recovered after a restart.
 For restart durability, follow [Choosing a backend](./choosing-a-backend.md)
-and create the host through an app factory.
+and create the app through a durable factory.
 
-Each `context.step` callback executes in the local worker process. It is not a
-remote activity, and `host.close()` is not cancellation: owned app shutdown
-waits for admitted operations and may drain an active handler.
+Each `ctx.step` callback executes in the local worker process. It is not a
+remote activity, and closing an app is not cancellation: owned-app shutdown
+waits for admitted operations and may drain an active handler. Delivery is
+at-least-once everywhere — make external effects idempotent.
 
 ## Continue
 

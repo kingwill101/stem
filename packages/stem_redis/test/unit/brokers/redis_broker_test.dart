@@ -8,6 +8,18 @@ import '../../support/fakes/fake_redis.dart';
 
 void main() {
   group('RedisStreamsBroker', () {
+    test('declares durable broadcast fanout capability', () {
+      final connection = FakeRedisConnection();
+      final broker = RedisStreamsBroker.test(
+        connection: connection,
+        command: FakeRedisCommand(connection),
+        namespace: 'unit',
+      );
+
+      expect(broker.capabilities.supportsBroadcastFanout, isTrue);
+      expect(broker.capabilities.supportsDurableBroadcastFanout, isTrue);
+    });
+
     test('purge clears priority streams and delayed/dead buckets', () async {
       final connection = FakeRedisConnection();
       final command = FakeRedisCommand(connection);

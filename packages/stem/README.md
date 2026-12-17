@@ -10,16 +10,40 @@ workflow state, and pluggable broker/result-store adapters.
 
 ## Choose your starting point
 
-- **A generated task** is the best default for application code. Annotate a
-  typed function or workflow with `stem_builder`, run the generator, and use
-  the generated definitions. See the [builder examples](example/annotated_workflows/).
+- **The app object** is the front door:
+  `StemApp.memory()` (or `sqliteStemApp` for apps) plus
+  `app.task<T, R>(name, handler)` handles and `StemWorkflowApp.workflow`
+  closure workflows. One object owns producer, worker, and serialization;
+  the embedded worker starts with the app. See `example/simple_memory_app.dart`
+  and `example/simple_workflow_app.dart`.
 - **`WorkflowHost`** is for typed workflow submission, results, status,
   cancellation, durable sleeps, and event waits. Start with the
   [typed workflow host guide](doc/workflow_host.md) and its
   [runnable hosted example](example/workflows/hosted.dart).
-- **A manual `TaskDefinition<TArgs, TResult>`** is a typed task without code generation.
+- **Generated definitions** (`stem_builder` annotations + build_runner) and
+  **manual `TaskDefinition<TArgs, TResult>`** remain fully supported
+  advanced layers with identical runtime definitions and stored formats.
   The map-based APIs in `package:stem/advanced.dart` are for custom
   transports and migrations, not the usual first application.
+
+### Migrating to the app surface
+
+Existing code keeps working unchanged. When you are ready, the mapping is
+mechanical and preserves task names and stored payload formats
+(`TaskDefinition.json`/`codec`/`versionedJson` delegate underneath the
+handles):
+
+| Before | After |
+| --- | --- |
+| `StemClient.inMemory(tasks:)` + `createWorker()` + manual start/shutdown | `StemApp.memory(tasks:)` / `StemApp.create(...)`, one `start()` (or auto-start via `memory()`) |
+| `TaskDefinition.json(...)` + `buildCall` + `enqueueCall` | `app.task<T, R>(name, handler)` + handle `run`/`delay` |
+| `defn.enqueue(app, args)` | `app.task<T, R>(...)` handle with the same name/queue |
+| `HostedWorkflow` + `WorkflowHost.inMemory(workflows:)` | `StemWorkflowApp.memory()` + `app.workflow(name, (ctx, input) {...})` |
+| Hand-written JSON encode/decode closures | Default handle codecs for primitives/`Object`/`List<Object?>`/`Map<String, Object?>`; explicit `codec:` for DTOs, records, enums, `DateTime`, typed collections |
+
+No codemod is provided; migrate one task/workflow at a time. Task names and
+wire formats stay identical, so producers and workers can migrate
+independently.
 
 ## Install
 
@@ -41,6 +65,21 @@ available in your installed package.
 Application code can import `package:stem/stable.dart`. The historical
 `package:stem/stem.dart` barrel remains available for compatibility. For
 in-memory implementations, use `package:stem/memory.dart`.
+
+## Versions and pinning
+
+Stem's packages move together per release train. For the current train,
+pin them as a set:
+
+- `stem` 0.6.x
+- `stem_sqlite` / `stem_redis` / `stem_postgres` / `stem_cli` 0.4.x
+- `stem_builder` / `stem_flutter` 0.5.x
+
+Upgrade and downgrade the set together; mixing trains is unsupported (for
+example, a 0.6.x `stem_cli` workflow command expects the 0.4.x adapter
+storage formats). All packages are pre-1.0: minor versions may break APIs
+or stored formats, and there are no `@Deprecated` shims — breaking changes
+are called out in each package's `CHANGELOG.md` with migration notes.
 
 ## A complete typed task
 

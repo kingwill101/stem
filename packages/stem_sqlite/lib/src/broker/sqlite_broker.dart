@@ -115,6 +115,8 @@ class SqliteBroker
     supportsDelayedDelivery: true,
     supportsPriorityOrdering: true,
     deliveryGuarantee: BrokerDeliveryGuarantee.atLeastOnce,
+    // In-process only: broadcasts are ephemeral (see publish docs), so
+    // durable fan-out stays at its default `false`.
     supportsBroadcastFanout: true,
     supportsQueueInspection: true,
     supportsLeaseExtension: true,

@@ -57,6 +57,7 @@ class DashboardState {
   final Duration alertCooldown;
 
   Timer? _timer;
+  StreamSubscription<DashboardEvent>? _liveSubscription;
   List<QueueSummary> _previousQueues = const [];
   Map<String, WorkerStatus> _previousWorkers = const {};
   String _previousQueueSignature = '';
@@ -86,6 +87,7 @@ class DashboardState {
 
   /// Starts the polling loop and emits initial state.
   Future<void> start() async {
+    _liveSubscription ??= service.liveEvents.listen(_recordEvent);
     await _runPoll();
     _timer = Timer.periodic(pollInterval, (_) => _runPoll());
   }
@@ -93,6 +95,7 @@ class DashboardState {
   /// Stops polling and waits for in-flight work to complete.
   Future<void> dispose() async {
     _timer?.cancel();
+    await _liveSubscription?.cancel();
     await _polling;
   }
 

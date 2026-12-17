@@ -3,12 +3,23 @@ import 'dart:math' as math;
 
 import 'package:stem_adapter_tests/stem_adapter_tests.dart';
 import 'package:stem_postgres/stem_postgres.dart';
+import 'package:test/test.dart';
 
 void main() {
   final random = math.Random();
   final postgresUrl =
-      Platform.environment['POSTGRES_URL'] ??
-      'postgresql://postgres:postgres@127.0.0.1:65432/stem_test';
+      Platform.environment['STEM_TEST_POSTGRES_URL'] ??
+      Platform.environment['POSTGRES_URL'];
+  if (postgresUrl == null || postgresUrl.isEmpty) {
+    test(
+      'postgres workflow store contract requires STEM_TEST_POSTGRES_URL',
+      () {},
+      skip:
+          'Set STEM_TEST_POSTGRES_URL (or POSTGRES_URL) to run postgres '
+          'workflow-store contract tests.',
+    );
+    return;
+  }
   final postgresFactory = WorkflowStoreContractFactory(
     create: (clock) async => PostgresWorkflowStore.connect(
       postgresUrl,

@@ -1,7 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: unused_element, unnecessary_lambdas, omit_local_variable_types, unused_import
 
-part of 'annotated_defs.dart';
+part of "annotated_defs.dart";
 
 final List<Flow> _stemFlows = <Flow>[];
 
@@ -110,8 +110,8 @@ Future<Object?> _stemTaskAdapter0(
   TaskInvocationContext context,
   Map<String, Object?> args,
 ) async {
-  return await Future<Object?>.value(
-    logAuditEvent(
+  return await Future<Object?>.sync(
+    () => logAuditEvent(
       context,
       (_stemRequireArg(args, "event") as String),
       (_stemRequireArg(args, "entityId") as String),
@@ -149,14 +149,16 @@ abstract final class StemTaskDefinitions {
 final List<TypedTaskHandler<Object?, Object?>> _stemTasks =
     <TypedTaskHandler<Object?, Object?>>[
       StemTaskDefinitions.ecommerceAuditLog.handler(
-        entrypoint: (context, args) => logAuditEvent(
-          _stemTaskInvocationContext(
-            context,
-            StemTaskDefinitions.ecommerceAuditLog.encodeArgs(args),
+        entrypoint: (context, args) => Future<Map<String, Object?>>.sync(
+          () => logAuditEvent(
+            _stemTaskInvocationContext(
+              context,
+              StemTaskDefinitions.ecommerceAuditLog.encodeArgs(args),
+            ),
+            args.event,
+            args.entityId,
+            args.detail,
           ),
-          args.event,
-          args.entityId,
-          args.detail,
         ),
         executionMode: TaskExecutionMode.inline,
       ),

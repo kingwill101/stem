@@ -23,6 +23,9 @@ class _FakeDashboardService implements DashboardDataSource {
        _workers = workers,
        _taskStatuses = taskStatuses;
 
+  @override
+  Stream<DashboardEvent> get liveEvents => const Stream.empty();
+
   List<QueueSummary> _queues;
   List<WorkerStatus> _workers;
   List<DashboardTaskStatusEntry> _taskStatuses;

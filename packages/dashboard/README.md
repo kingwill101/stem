@@ -11,6 +11,21 @@ and in-memory deployments all work without code changes. A lightweight poller
 generates synthetic events (queue deltas, worker arrivals/departures) and pushes
 them to the browser via Turbo Streams while we wire the full signal bus.
 
+## ⚠️ Security: local/demo only — read before running
+
+The dashboard has **no built-in authentication or authorization**, and its
+audit log is in-memory only (lost on restart, capped, hard-coded actor).
+It binds to loopback by default, but that is not a security boundary:
+anyone (or anything) that can reach the port can inspect queues/workers
+and exercise control actions the underlying broker credentials allow.
+
+- Run it **only on a trusted local machine**, for development/demo.
+- Before exposing it anywhere else, put it behind an authenticating
+  reverse proxy (OIDC/MFA, per-user credentials) with TLS, and give the
+  broker credentials it uses the minimum scope you can.
+- Do not treat dashboard views or audit entries as a compliance audit
+  trail; use your infrastructure's append-only logs for that.
+
 ## Getting Started
 
 1. From the repository root install dependencies for both Stem and the
@@ -22,13 +37,17 @@ them to the browser via Turbo Streams while we wire the full signal bus.
    dart pub get          # dashboard package
    ```
 
-3. Launch the dashboard server:
+   The dashboard's `dependency_overrides` point at the in-repo sibling
+   packages (`../stem`, `../stem_cli`, …), so no extra checkouts are
+   needed inside this repository.
+
+2. Launch the dashboard server:
 
    ```bash
    dart run bin/dashboard.dart
    ```
 
-4. Navigate to `http://127.0.0.1:3080/`.
+3. Navigate to `http://127.0.0.1:3080/`.
 
 Environment variables mirror the Stem CLI:
 

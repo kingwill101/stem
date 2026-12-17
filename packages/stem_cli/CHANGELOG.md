@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1
+
+- **Breaking:** `worker revoke|shutdown|pause|resume` and `wf cancel|rewind`
+  now require `--yes` confirmation (exit 64 before touching any store),
+  matching DLQ/schedule commands. Scripts must add `--yes`.
+- `worker shutdown` gains `--reason`/`--requester` identity options.
+- Add `stem health --smoke [--smoke-timeout]`: an end-to-end
+  enqueue→result probe reported as a distinct `smoke` result alongside the
+  connectivity checks, for CI gates.
+- Default CLI context now opens `sqlite://` brokers; live
+  `observe queues|workers|dlq` prints broker/backend/namespace provenance.
+- All mutating command help texts are labelled `(Control: mutating; ...)`.
+
 ## 0.4.0
 
 - Require Stem `>=0.6.0 <1.0.0` and Redis, PostgreSQL, and SQLite adapters

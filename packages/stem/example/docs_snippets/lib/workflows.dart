@@ -151,26 +151,16 @@ Future<void> registerScript(StemWorkflowApp workflowApp) async {
 
 // #region workflows-run
 Future<void> runWorkflow(StemWorkflowApp workflowApp) async {
-  final runId = await ApprovalsFlow.ref.start(
-    workflowApp,
-    params: const ApprovalDraft(documentId: 'doc-42'),
-    cancellationPolicy: const WorkflowCancellationPolicy(
-      maxRunDuration: Duration(hours: 2),
-      maxSuspendDuration: Duration(minutes: 30),
-    ),
-  );
-
-  final result = await ApprovalsFlow.ref.waitFor(
-    workflowApp,
-    runId,
+  // Preferred for in-code workflows: a typed handle over the ref.
+  // The low-level ApprovalsFlow.ref.start(...) API (see manual refs
+  // below) additionally accepts a WorkflowCancellationPolicy.
+  final approvals = workflowApp.workflowRef(ApprovalsFlow.ref);
+  final result = await approvals.run(
+    const ApprovalDraft(documentId: 'doc-42'),
     timeout: const Duration(minutes: 5),
   );
 
-  if (result?.isCompleted == true) {
-    print('Workflow finished with ${result!.requiredValue()}');
-  } else {
-    print('Workflow state: ${result?.status}');
-  }
+  print('Workflow finished with $result');
 }
 // #endregion workflows-run
 
@@ -248,10 +238,7 @@ class BillingRetryAnnotatedWorkflow {
   }
 }
 
-@TaskDefn(
-  name: 'send_email',
-  options: TaskOptions(maxRetries: 5),
-)
+@TaskDefn(name: 'send_email', options: TaskOptions(maxRetries: 5))
 Future<void> sendEmail(
   Map<String, Object?> args, {
   TaskInvocationContext? context,
@@ -291,24 +278,16 @@ class GzipPayloadEncoder extends TaskPayloadEncoder {
 }
 
 Future<void> main() async {
-  final demoFlow = Flow<String>(
-    name: 'demo.flow',
-    build: (flow) {
-      flow.step('hello', (ctx) async => 'done');
-    },
+  final app = await StemWorkflowApp.memory();
+
+  final demo = app.workflow<Object?, String>(
+    'demo.flow',
+    (ctx, input) async => ctx.step('hello', () => 'done'),
   );
 
-  final client = await StemClient.inMemory();
-  final app = await client.createWorkflowApp(flows: [demoFlow]);
+  final result = await demo.run(null).timeout(const Duration(seconds: 5));
+  print('Workflow result: $result');
 
-  final runId = await demoFlow.start(app);
-  final result = await demoFlow.waitFor(
-    app,
-    runId,
-    timeout: const Duration(seconds: 5),
-  );
-  print('Workflow result: ${result?.status} value=${result?.value}');
-
+  await demo.close();
   await app.close();
-  await client.close();
 }

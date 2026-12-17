@@ -5,9 +5,10 @@ sidebar_position: 8
 slug: /getting-started/next-steps
 ---
 
-## Hosted workflows
+## Closure workflows
 
-Read [Workflow getting started](../workflows/getting-started.md), then:
+Read [Workflow getting started](../workflows/getting-started.md) (closure
+workflows first; `HostedWorkflow` as the advanced layer), then:
 
 - [Flows and Scripts](../workflows/flows-and-scripts.md)
 - [Starting and Waiting](../workflows/starting-and-waiting.md)
@@ -15,13 +16,14 @@ Read [Workflow getting started](../workflows/getting-started.md), then:
 - [Errors, Retries, and Idempotency](../workflows/errors-retries-and-idempotency.md)
 - [Context and Serialization](../workflows/context-and-serialization.md)
 
-`WorkflowHost.inMemory` is process-local. For production, use
-`WorkflowHost.create`, configure a persistent adapter, save run IDs, and
+In-memory apps are process-local. For production, use durable factories
+(`StemWorkflowApp.create` / `sqliteStemApp` with a persistent adapter, or
+`WorkflowHost.create`), configure the adapter, save run IDs, and
 re-register compatible definitions after restart. `recover()` re-enqueues a
 bounded batch of runnable runs; it is not exactly-once dispatch and does not
 force-resume a future timer or event wait.
 
-## Generated tasks
+## Tasks and generated definitions
 
 - [Tasks](../core-concepts/tasks.md) and [Producer API](../core-concepts/producer.md)
 - [Routing](../core-concepts/routing.md), [retry and backoff](./retry-backoff.md),

@@ -80,6 +80,8 @@ class InMemoryBroker
     supportsDelayedDelivery: true,
     supportsPriorityOrdering: false,
     deliveryGuarantee: BrokerDeliveryGuarantee.atLeastOnce,
+    // Fan-out via static per-process hubs only; durable fan-out stays
+    // at its default `false`.
     supportsBroadcastFanout: true,
     supportsQueueInspection: true,
     supportsLeaseExtension: true,

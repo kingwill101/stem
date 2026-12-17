@@ -7,53 +7,29 @@ import 'package:stem/stem.dart';
 
 // #region canvas-chain
 Future<void> main() async {
-  final app = await StemApp.inMemory(
-    tasks: [
-      FunctionTaskHandler<String>(
-        name: 'fetch.user',
-        entrypoint: (context, args) async => 'Ada',
-      ),
-      FunctionTaskHandler<String>(
-        name: 'enrich.user',
-        entrypoint: (context, args) async {
-          final prev = context.meta.valueOr<String>(
-            'chainPrevResult',
-            'Friend',
-          );
-          return '$prev Lovelace';
-        },
-      ),
-      FunctionTaskHandler<Object?>(
-        name: 'send.email',
-        entrypoint: (context, args) async {
-          final fullName = context.meta.valueOr<String>(
-            'chainPrevResult',
-            'Friend',
-          );
-          print('Sending email to $fullName');
-          return null;
-        },
-      ),
-    ],
-    workerConfig: const StemWorkerConfig(
-      consumerName: 'chain-worker',
-      concurrency: 1,
-      prefetchMultiplier: 1,
-    ),
-  );
-  await app.start();
+  final app = await StemApp.memory();
 
-  final canvas = app.canvas;
-  final chainResult = await canvas.chain([
-    task('fetch.user'),
-    task('enrich.user'),
-    task('send.email'),
-  ]);
-
-  print(
-    'Chain completed with state: ${chainResult.finalStatus?.state} '
-    'value=${chainResult.value}',
+  final fetchUser = app.task<Object?, String>(
+    'fetch.user',
+    (args) async => 'Ada',
   );
+  final enrichUser = app.task<String, String>(
+    'enrich.user',
+    (name) async => '$name Lovelace',
+  );
+  final sendEmail = app.task<String, Object?>('send.email', (fullName) async {
+    print('Sending email to $fullName');
+    return null;
+  });
+
+  final result = await app
+      .chain(fetchUser, null)
+      .then(enrichUser)
+      .then(sendEmail)
+      .run()
+      .timeout(const Duration(seconds: 10));
+
+  print('Chain completed with value=${result.value}');
 
   await app.close();
 }

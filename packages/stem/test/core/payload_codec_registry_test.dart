@@ -117,6 +117,21 @@ void main() {
     expect(() => registry.codecFor<int>().decode('42'), throwsFormatException);
   });
 
+  test('void has a built-in codec encoding as null', () {
+    // Void values can only flow through void contexts, so exercise the
+    // codec through helpers whose parameters are themselves void-typed.
+    Object? encodeVoid(void Function() body) =>
+        registry.codecFor<void>().encode(body());
+    void decodeVoid(Object? payload) =>
+        registry.codecFor<void>().decode(payload);
+
+    expect(encodeVoid(() {}), isNull);
+    decodeVoid(null);
+    decodeVoid({'anything': 1});
+    // Snapshots fall back to the same built-in defaults.
+    expect(registry.snapshot().codecFor<void>(), isNotNull);
+  });
+
   test('custom DTO codecs lift nullability and roundtrip JSON objects', () {
     registry.register<_Value>(_ValueCodec());
     expect(roundtrip<_Value>(_Value(42)).number, 42);

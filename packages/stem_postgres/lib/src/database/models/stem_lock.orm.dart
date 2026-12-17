@@ -24,7 +24,7 @@ const FieldDefinition _$StemLockNamespaceField = FieldDefinition(
   columnName: 'namespace',
   dartType: 'String',
   resolvedType: 'String',
-  isPrimaryKey: false,
+  isPrimaryKey: true,
   isNullable: false,
   isUnique: false,
   isIndexed: false,

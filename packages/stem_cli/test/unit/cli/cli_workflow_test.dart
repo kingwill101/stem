@@ -123,6 +123,30 @@ void main() {
       expect(payload['checkpoints'], isList);
     });
 
+    test('show displays the definition kind (flow vs script)', () async {
+      await runStemCli(
+        ['wf', 'start', 'demo.workflow'],
+        contextBuilder: _buildCliContext,
+        workflowContextBuilder: _buildWorkflowContext,
+      );
+      final run = (await store.listRuns(limit: 1)).first;
+
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = await runStemCli(
+        ['wf', 'show', run.id],
+        out: out,
+        err: err,
+        contextBuilder: _buildCliContext,
+        workflowContextBuilder: _buildWorkflowContext,
+      );
+
+      expect(code, equals(0), reason: err.toString());
+      // demo.workflow is a Flow, so tooling must say so rather than
+      // presenting its plan nodes as script checkpoints (or vice versa).
+      expect(out.toString(), contains('Definition Kind: flow'));
+    });
+
     test('start accepts cancellation policy flags', () async {
       final out = StringBuffer();
       final err = StringBuffer();
@@ -154,7 +178,7 @@ void main() {
       );
     });
 
-    test('cancel transitions run to cancelled', () async {
+    test('cancel without --yes refuses and leaves run untouched', () async {
       await runStemCli(
         ['wf', 'start', 'demo.workflow'],
         contextBuilder: _buildCliContext,
@@ -166,6 +190,56 @@ void main() {
       final err = StringBuffer();
       final code = await runStemCli(
         ['wf', 'cancel', run.id],
+        out: out,
+        err: err,
+        contextBuilder: _buildCliContext,
+        workflowContextBuilder: _buildWorkflowContext,
+      );
+
+      expect(code, equals(64));
+      expect(err.toString(), contains('--yes'));
+      final untouched = await store.get(run.id);
+      expect(untouched?.status, isNot(WorkflowStatus.cancelled));
+    });
+
+    test('rewind without --yes refuses and keeps checkpoints', () async {
+      await runStemCli(
+        ['wf', 'start', 'demo.workflow'],
+        contextBuilder: _buildCliContext,
+        workflowContextBuilder: _buildWorkflowContext,
+      );
+      final run = (await store.listRuns(limit: 1)).first;
+      await store.saveStep(run.id, 'step-a', 'a');
+      await store.saveStep(run.id, 'step-b', 'a-b');
+
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = await runStemCli(
+        ['wf', 'rewind', run.id, '--step', 'step-b'],
+        out: out,
+        err: err,
+        contextBuilder: _buildCliContext,
+        workflowContextBuilder: _buildWorkflowContext,
+      );
+
+      expect(code, equals(64));
+      expect(err.toString(), contains('--yes'));
+      final steps = await store.listSteps(run.id);
+      expect(steps.map((s) => s.name), ['step-a', 'step-b']);
+    });
+
+    test('cancel transitions run to cancelled', () async {
+      await runStemCli(
+        ['wf', 'start', 'demo.workflow'],
+        contextBuilder: _buildCliContext,
+        workflowContextBuilder: _buildWorkflowContext,
+      );
+      final run = (await store.listRuns(limit: 1)).first;
+
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = await runStemCli(
+        ['wf', 'cancel', run.id, '--yes'],
         out: out,
         err: err,
         contextBuilder: _buildCliContext,
@@ -193,7 +267,7 @@ void main() {
       final out = StringBuffer();
       final err = StringBuffer();
       final code = await runStemCli(
-        ['wf', 'rewind', run.id, '--step', 'step-b'],
+        ['wf', 'rewind', run.id, '--step', 'step-b', '--yes'],
         out: out,
         err: err,
         contextBuilder: _buildCliContext,

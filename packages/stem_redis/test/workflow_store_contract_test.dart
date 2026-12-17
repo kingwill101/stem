@@ -3,12 +3,24 @@ import 'dart:math' as math;
 
 import 'package:stem_adapter_tests/stem_adapter_tests.dart';
 import 'package:stem_redis/stem_redis.dart';
+import 'package:test/test.dart';
 
 void main() {
   final random = math.Random();
 
   final redisUrl =
-      Platform.environment['REDIS_URL'] ?? 'redis://127.0.0.1:56379/0';
+      Platform.environment['STEM_TEST_REDIS_URL'] ??
+      Platform.environment['REDIS_URL'];
+  if (redisUrl == null || redisUrl.isEmpty) {
+    test(
+      'redis workflow store contract requires STEM_TEST_REDIS_URL',
+      () {},
+      skip:
+          'Set STEM_TEST_REDIS_URL (or REDIS_URL) to run redis '
+          'workflow-store contract tests.',
+    );
+    return;
+  }
   final redisFactory = WorkflowStoreContractFactory(
     create: (clock) async => RedisWorkflowStore.connect(
       redisUrl,

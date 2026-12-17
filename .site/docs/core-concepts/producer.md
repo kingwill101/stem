@@ -5,9 +5,11 @@ sidebar_position: 2
 slug: /core-concepts/producer
 ---
 
-Enqueue tasks from your Dart services through a `TaskEnqueuer` surface such as
-`StemClient`, `StemApp`, or `StemWorkflowApp`. Start with the in-memory broker,
-then opt into Redis/Postgres as needed.
+Enqueue tasks from your Dart services through a typed task handle
+(`StemApp.task(...)` for closures, `StemTaskHandle.fromDefinition(...)` for
+generated definitions), or through a `TaskEnqueuer` surface such as
+`StemClient`, `StemApp`, or `StemWorkflowApp` when you only have task names.
+Start with the in-memory broker, then opt into Redis/Postgres as needed.
 
 For adapter-backed deployments, prefer `StemClient.fromUrl(...)` or
 `StemStack.fromUrl(...).createClient(...)`. Keep `StemClient.create(...)` for

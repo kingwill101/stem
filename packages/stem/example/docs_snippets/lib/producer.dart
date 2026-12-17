@@ -8,30 +8,21 @@ import 'package:stem_redis/stem_redis.dart';
 
 // #region producer-in-memory
 Future<void> enqueueInMemory() async {
-  final client = await StemClient.inMemory(
-    tasks: [
-      FunctionTaskHandler<void>(
-        name: 'hello.print',
-        entrypoint: (context, args) async {
-          final name = args['name'] as String? ?? 'friend';
-          print('Hello $name');
-          return null;
-        },
-      ),
-    ],
-  );
-  final app = await client.createApp();
-  await app.start();
+  final app = await StemApp.memory();
 
-  final taskId = await app.enqueue(
-    'hello.print',
-    args: {'name': 'Stem'},
-  );
-  await app.waitForTask<void>(taskId);
+  final printHello = app.task<Map<String, Object?>, Object?>('hello.print', (
+    args,
+  ) async {
+    final name = args['name'] as String? ?? 'friend';
+    print('Hello $name');
+    return null;
+  });
+
+  final taskId = await printHello.delay({'name': 'Stem'});
+  await printHello.wait(taskId);
 
   print('Enqueued $taskId');
   await app.close();
-  await client.close();
 }
 // #endregion producer-in-memory
 
@@ -125,19 +116,21 @@ class GenerateReportTask extends TaskHandler<String> {
 }
 
 Future<void> enqueueTyped() async {
-  final client = await StemClient.inMemory(tasks: [GenerateReportTask()]);
-  final app = await client.createApp();
-  await app.start();
+  final app = await StemApp.memory(tasks: [GenerateReportTask()]);
 
-  final result = await GenerateReportTask.definition.enqueueAndWait(
+  // A hand-written (or generated) TaskDefinition binds to the same typed
+  // handle surface as a closure task via fromDefinition.
+  final reports = StemTaskHandle<ReportPayload, String>.fromDefinition(
     app,
+    GenerateReportTask.definition,
+  );
+  final result = await reports.run(
     const ReportPayload(reportId: 'monthly-2025-10'),
     options: const TaskOptions(priority: 5),
     headers: const {'x-requested-by': 'analytics'},
   );
-  print(result?.value);
+  print(result);
   await app.close();
-  await client.close();
 }
 // #endregion producer-typed
 

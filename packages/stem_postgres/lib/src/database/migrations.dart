@@ -13,6 +13,7 @@ import 'package:stem_postgres/src/database/migrations/m_20260820110000_add_lock_
 import 'package:stem_postgres/src/database/migrations/m_20260820120000_add_workflow_execution_fencing.dart';
 import 'package:stem_postgres/src/database/migrations/m_20260820130000_add_workflow_journal.dart';
 import 'package:stem_postgres/src/database/migrations/m_20260821000000_create_workflow_concurrent_steps.dart';
+import 'package:stem_postgres/src/database/migrations/m_20261217120000_lock_namespace_key_pk.dart';
 
 final List<MigrationEntry> _entries = [
   // <ORM-MIGRATION-REGISTRY>
@@ -75,6 +76,13 @@ final List<MigrationEntry> _entries = [
       'm_20260821000000_create_workflow_concurrent_steps',
     ),
     migration: const CreateWorkflowConcurrentSteps(),
+  ),
+  MigrationEntry(
+    id: MigrationId(
+      DateTime(2026, 12, 17, 12),
+      'm_20261217120000_lock_namespace_key_pk',
+    ),
+    migration: const LockNamespaceKeyPrimaryKey(),
   ),
 ];
 

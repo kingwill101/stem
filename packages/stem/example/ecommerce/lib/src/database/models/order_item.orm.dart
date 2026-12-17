@@ -191,6 +191,7 @@ class OrderItemModels {
       Model.findOrFail<$OrderItemModel>(id, connection: connection);
 
   static Future<List<$OrderItemModel>> all({String? connection}) =>
+      // ignore: ormed/ormed_get_without_limit
       Model.all<$OrderItemModel>(connection: connection);
 
   static Future<int> count({String? connection}) =>

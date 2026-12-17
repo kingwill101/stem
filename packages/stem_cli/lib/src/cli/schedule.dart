@@ -261,7 +261,9 @@ class ScheduleApplyCommand extends Command<int> {
   final String name = 'apply';
 
   @override
-  final String description = 'Apply schedules from a file or input.';
+  final String description =
+      'Apply schedules from a file or input. '
+      '(Control: mutating; requires --yes or --dry-run.)';
 
   @override
   Future<int> run() async {
@@ -540,7 +542,8 @@ class ScheduleDeleteCommand extends Command<int> {
   final String name = 'delete';
 
   @override
-  final String description = 'Delete a schedule entry.';
+  final String description =
+      'Delete a schedule entry. (Control: mutating; requires --yes.)';
 
   @override
   Future<int> run() async {

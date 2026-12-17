@@ -609,6 +609,12 @@ class WorkerRevokeCommand extends Command<int> {
         help: 'Request workers to terminate tasks if currently running.',
       )
       ..addFlag(
+        'yes',
+        defaultsTo: false,
+        negatable: false,
+        help: 'Confirm this mutating control operation.',
+      )
+      ..addFlag(
         'json',
         defaultsTo: false,
         negatable: false,
@@ -623,7 +629,8 @@ class WorkerRevokeCommand extends Command<int> {
 
   @override
   final String description =
-      'Persist and broadcast revoke commands for one or more tasks.';
+      'Persist and broadcast revoke commands for one or more tasks. '
+      '(Control: mutating; requires --yes.)';
 
   @override
   Future<int> run() async {
@@ -653,6 +660,11 @@ class WorkerRevokeCommand extends Command<int> {
         : 'stem-cli';
     final terminate = args['terminate'] as bool? ?? false;
     final jsonOutput = args['json'] as bool? ?? false;
+    final confirmed = args['yes'] as bool? ?? false;
+    if (!confirmed) {
+      dependencies.err.writeln('Revoke requires --yes confirmation.');
+      return 64;
+    }
     final expiresIn = parseOptionalDuration(args['expires-in'] as String?);
     final targets = ((args['worker'] as List?) ?? const [])
         .cast<String>()
@@ -820,6 +832,20 @@ class WorkerShutdownCommand extends Command<int> {
         help: 'Wait duration for replies (e.g. 3s, 1m).',
         valueHelp: 'duration',
       )
+      ..addOption(
+        'reason',
+        help: 'Optional human-readable reason for audit logs.',
+      )
+      ..addOption(
+        'requester',
+        help: 'Requester identifier (defaults to stem-cli).',
+      )
+      ..addFlag(
+        'yes',
+        defaultsTo: false,
+        negatable: false,
+        help: 'Confirm this mutating control operation.',
+      )
       ..addFlag(
         'json',
         defaultsTo: false,
@@ -835,7 +861,8 @@ class WorkerShutdownCommand extends Command<int> {
 
   @override
   final String description =
-      'Request warm, soft, or hard shutdown for one or more workers.';
+      'Request warm, soft, or hard shutdown for one or more workers. '
+      '(Control: mutating; requires --yes.)';
 
   @override
   Future<int> run() async {
@@ -849,6 +876,13 @@ class WorkerShutdownCommand extends Command<int> {
         ObservabilityConfig.parseDuration(args['timeout'] as String?) ??
         const Duration(seconds: 5);
     final jsonOutput = args['json'] as bool? ?? false;
+    final confirmed = args['yes'] as bool? ?? false;
+    if (!confirmed) {
+      dependencies.err.writeln('Shutdown requires --yes confirmation.');
+      return 64;
+    }
+    final reason = (args['reason'] as String?)?.trim();
+    final requester = (args['requester'] as String?)?.trim();
     final targets = ((args['worker'] as List?) ?? const [])
         .cast<String>()
         .map((value) => value.trim())
@@ -871,7 +905,11 @@ class WorkerShutdownCommand extends Command<int> {
         type: 'shutdown',
         targets: targets.isEmpty ? const ['*'] : targets.toList(),
         timeoutMs: timeout.inMilliseconds,
-        payload: {'mode': mode},
+        payload: {
+          'mode': mode,
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+          if (requester != null && requester.isNotEmpty) 'requester': requester,
+        },
       );
 
       await _publishControlCommand(
@@ -973,6 +1011,12 @@ abstract class _WorkerQueueControlCommand extends Command<int> {
         help: 'Requester identifier (defaults to stem-cli).',
       )
       ..addFlag(
+        'yes',
+        defaultsTo: false,
+        negatable: false,
+        help: 'Confirm this mutating control operation.',
+      )
+      ..addFlag(
         'json',
         defaultsTo: false,
         negatable: false,
@@ -1015,6 +1059,11 @@ abstract class _WorkerQueueControlCommand extends Command<int> {
     final timeout =
         ObservabilityConfig.parseDuration(args['timeout'] as String?) ??
         const Duration(seconds: 5);
+    final confirmed = args['yes'] as bool? ?? false;
+    if (!confirmed) {
+      dependencies.err.writeln('$commandName requires --yes confirmation.');
+      return 64;
+    }
     final requester = (args['requester'] as String?)?.trim();
     final reason = (args['reason'] as String?)?.trim() ?? defaultReason;
     final jsonOutput = args['json'] as bool? ?? false;
@@ -1116,7 +1165,9 @@ class WorkerPauseCommand extends _WorkerQueueControlCommand {
         dependencies,
         commandType: 'queue_pause',
         commandName: 'pause',
-        commandDescription: 'Pause one or more queues for targeted workers.',
+        commandDescription:
+            'Pause one or more queues for targeted workers. '
+            '(Control: mutating; requires --yes.)',
         defaultReason: 'queue paused by stem-cli',
       );
 }
@@ -1127,7 +1178,9 @@ class WorkerResumeCommand extends _WorkerQueueControlCommand {
         dependencies,
         commandType: 'queue_resume',
         commandName: 'resume',
-        commandDescription: 'Resume one or more paused queues.',
+        commandDescription:
+            'Resume one or more paused queues. '
+            '(Control: mutating; requires --yes.)',
         defaultReason: 'queue resumed by stem-cli',
       );
 }

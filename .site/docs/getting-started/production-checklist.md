@@ -5,6 +5,10 @@ sidebar_position: 5
 slug: /getting-started/production-checklist
 ---
 
+Stem is experimental and is not presented as production-ready. This
+checklist is required reading before any production use — and meeting every
+item is necessary, not sufficient. Treat unlisted risks as your own.
+
 This checklist is about deployment decisions, not guarantees. Stem task
 delivery is at least once; handlers must make external effects idempotent.
 There is no exactly-once guarantee for a process, a broker acknowledgement, or

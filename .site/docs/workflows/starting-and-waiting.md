@@ -2,10 +2,13 @@
 title: Starting and Waiting
 ---
 
-Workflow runs are started through a `WorkflowCaller`: a `WorkflowRuntime`,
-`StemWorkflowApp`, or an execution context. Name-based runtime methods are the
-transport-level fallback; `Flow`/`WorkflowScript` helpers and typed refs keep
-the definition and its codecs attached to the call site.
+For workflows defined in code, start runs through a handle:
+`StemWorkflowApp.workflow(...)` closure handles, or
+`StemWorkflowApp.workflowRef(...)` for typed refs (including generated
+ones). Both keep the definition and its codecs attached to the call site.
+The transport-level surface below — `WorkflowCaller` (`WorkflowRuntime`,
+`StemWorkflowApp`, or an execution context) with name-based methods — is
+the fallback for workflows named by config or external input.
 
 ## Start by workflow name
 
@@ -17,9 +20,10 @@ This is an extracted region from the runnable `docs_snippets` example.
 `ApprovalsFlow`, `ApprovalDraft`, and the import are defined elsewhere in that
 file, so this block is not standalone until those definitions are copied too.
 
-Use `params:` to supply workflow input and
-`WorkflowCancellationPolicy` to cap wall-clock runtime or maximum suspension
-time.
+The snippet above starts through the typed handle. The low-level ref API
+shown under "Start through manual workflow refs" below additionally
+accepts `params:` input and a `WorkflowCancellationPolicy` to cap
+wall-clock runtime or maximum suspension time.
 
 That low-level API is useful when workflow names come from config or external
 input. For workflows you define in code, prefer a typed workflow ref instead.

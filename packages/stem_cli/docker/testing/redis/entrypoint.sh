@@ -37,4 +37,6 @@ if [ "$#" -eq 0 ]; then
   set -- redis-server
 fi
 
-exec /usr/bin/setpriv --reuid redis --regid redis --clear-groups "$@"
+# Resolve setpriv via PATH: its location moved from /usr/bin to /bin in
+# newer redis:7-alpine images (7.4.12), and the hard-coded path broke.
+exec setpriv --reuid redis --regid redis --clear-groups "$@"

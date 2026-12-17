@@ -30,6 +30,16 @@ Duration? parseOptionalDuration(String? value) {
   return null;
 }
 
+/// Extracts the file path from a `sqlite:` URI.
+///
+/// Handles `sqlite:/abs/path.db`, `sqlite:relative.db`, and
+/// `sqlite://relative.db` spellings; falls back to `stem.sqlite`.
+String sqliteFilePathFromUri(Uri uri) {
+  if (uri.path.isNotEmpty) return uri.path;
+  if (uri.host.isNotEmpty) return uri.host;
+  return 'stem.sqlite';
+}
+
 Future<CliContext> createDefaultContext({
   Map<String, String>? environment,
 }) async {
@@ -57,6 +67,12 @@ Future<CliContext> createDefaultContext({
     final inMemory = InMemoryBroker();
     broker = inMemory;
     disposables.add(() async => inMemory.dispose());
+  } else if (brokerUri.scheme == 'sqlite') {
+    final sqliteBroker = await SqliteBroker.open(
+      File(sqliteFilePathFromUri(brokerUri)),
+    );
+    broker = sqliteBroker;
+    disposables.add(() => sqliteBroker.close());
   } else {
     throw StateError('Unsupported broker scheme: ${brokerUri.scheme}');
   }

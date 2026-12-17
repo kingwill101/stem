@@ -87,6 +87,7 @@ void main() {
           'worker-cli-shutdown',
           '--mode',
           'soft',
+          '--yes',
         ],
         out: out,
         err: err,
@@ -133,7 +134,15 @@ void main() {
         final pauseOut = StringBuffer();
         final pauseErr = StringBuffer();
         final pauseCode = await runStemCli(
-          ['worker', 'pause', '--worker', 'worker-pause', '--queue', 'default'],
+          [
+            'worker',
+            'pause',
+            '--worker',
+            'worker-pause',
+            '--queue',
+            'default',
+            '--yes',
+          ],
           out: pauseOut,
           err: pauseErr,
           contextBuilder: () async => CliContext(
@@ -162,6 +171,7 @@ void main() {
             'worker-pause',
             '--queue',
             'default',
+            '--yes',
           ],
           out: resumeOut,
           err: resumeErr,
@@ -327,7 +337,15 @@ void main() {
       final err = StringBuffer();
 
       final code = await runStemCli(
-        ['worker', 'revoke', '--worker', 'worker-revoke', '--task', 'task-1'],
+        [
+          'worker',
+          'revoke',
+          '--worker',
+          'worker-revoke',
+          '--task',
+          'task-1',
+          '--yes',
+        ],
         out: out,
         err: err,
         contextBuilder: () async => CliContext(
@@ -389,6 +407,7 @@ void main() {
           '--task',
           taskId,
           '--terminate',
+          '--yes',
         ],
         out: out,
         err: err,

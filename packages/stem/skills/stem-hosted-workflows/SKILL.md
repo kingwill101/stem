@@ -20,6 +20,12 @@ description: >-
 - Use explicit codecs for DTOs or non-JSON representations. The codec used at
   registration must remain compatible with persisted inputs, checkpoint values,
   and results.
+- For new simple workflows, prefer the closure front door:
+  `StemWorkflowApp.memory()` plus `app.workflow<I, R>(name, (ctx, input) {...})`
+  with `ctx.step`/`sleep`/`waitSignal` — the same checkpoint vocabulary as
+  `HostedWorkflow`, with inline compensations. Reach for `HostedWorkflow` +
+  `WorkflowHost` when you need explicit input/result codecs, `attach` to a
+  running app, or typed `HostedRun` observation/submission control.
 - Hosted workflows are a function-first alternative to annotated flows/scripts,
   not generated wrappers. Pass explicit `inputCodec` and `resultCodec`
   for application DTOs; a type's presence in Dart does not make a codec appear
