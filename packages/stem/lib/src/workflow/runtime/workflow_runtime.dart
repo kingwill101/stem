@@ -3852,6 +3852,17 @@ class _WorkflowScriptSuspended implements Exception {
   const _WorkflowScriptSuspended();
 }
 
+/// Whether [error] is workflow control flow — suspension (sleep, signal
+/// waits, step suspension), lease loss, or a journal conflict — that
+/// must propagate without failure handling such as compensations. A step
+/// ultimately failing (including exhausted step retries) is NOT control
+/// flow: it is a genuine failure and compensations should run.
+bool isWorkflowControlFlow(Object error) =>
+    error is _WorkflowScriptSuspended ||
+    error is _WorkflowLeaseLost ||
+    error is WorkflowJournalConflict ||
+    error is WorkflowSuspensionSignal;
+
 class _WorkflowLeaseLost implements Exception {
   const _WorkflowLeaseLost();
 }

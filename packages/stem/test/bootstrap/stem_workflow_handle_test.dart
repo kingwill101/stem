@@ -69,6 +69,37 @@ void main() {
       expect(cleaned, ['snapshot:b', 'snapshot:a']);
     });
 
+    test('compensations do not run when the workflow suspends', () async {
+      // Regression (PR review P1): suspension is control flow, not
+      // failure — a compensated step followed by sleep must not refund.
+      final clock = FakeWorkflowClock(DateTime.utc(2026));
+      final app = await StemWorkflowApp.memory(clock: clock);
+      addTearDown(app.close);
+
+      final cleaned = <String>[];
+      final workflow = app.workflow<String, String>('compensate.suspend', (
+        ctx,
+        input,
+      ) async {
+        await ctx.step(
+          'charge',
+          () => '$input:charged',
+          compensate: cleaned.add,
+        );
+        await ctx.sleep(const Duration(days: 1));
+        return ctx.step('echo', () => input);
+      });
+      addTearDown(workflow.close);
+
+      final result = workflow.run('order-1');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(cleaned, isEmpty, reason: 'suspension must not compensate');
+
+      clock.advance(const Duration(days: 1));
+      expect(await result.timeout(const Duration(seconds: 10)), 'order-1');
+      expect(cleaned, isEmpty);
+    });
+
     test('sleep suspends durably and then continues', () async {
       final app = await StemWorkflowApp.memory();
       addTearDown(app.close);

@@ -13,6 +13,8 @@ import 'package:stem/src/workflow/core/workflow_status.dart';
 import 'package:stem/src/workflow/host/hosted_compensation.dart';
 import 'package:stem/src/workflow/host/hosted_workflow.dart';
 import 'package:stem/src/workflow/host/workflow_host.dart';
+import 'package:stem/src/workflow/runtime/workflow_runtime.dart'
+    show isWorkflowControlFlow;
 
 /// Closure-first context handed to workflows created with
 /// `StemWorkflowApp.workflow`.
@@ -392,8 +394,12 @@ extension StemWorkflowAppWorkflowExtension on StemWorkflowApp {
         final ctx = StemWorkflowContext._(context, mockSteps: mockSteps);
         try {
           return await body(ctx, input);
-        } on Object {
-          await ctx._runCompensations();
+        } on Object catch (error) {
+          // Suspension/lease control flow is not a failure: the workflow
+          // is healthy and will resume, so compensations must not run.
+          if (!isWorkflowControlFlow(error)) {
+            await ctx._runCompensations();
+          }
           rethrow;
         }
       },

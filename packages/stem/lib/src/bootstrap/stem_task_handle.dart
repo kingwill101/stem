@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:stem/src/bootstrap/stem_app.dart';
 import 'package:stem/src/core/contracts.dart';
+import 'package:stem/src/core/payload_codec.dart';
 import 'package:stem/src/core/payload_codec_registry.dart';
 import 'package:stem/src/scheduler/schedule_spec.dart';
 
@@ -127,7 +128,12 @@ class StemTaskHandle<TArgs, TResult> {
         'Task "$name" ($taskId) ended in state ${result.status.state.name}.',
       );
     }
-    return result.requiredValue();
+    final value = result.value;
+    if (value != null) return value;
+    // Succeeded with a null payload: legitimate for nullable/void result
+    // types. `null as TResult` succeeds exactly for those type arguments
+    // and throws for non-nullable ones (corrupt/absent result).
+    return null as TResult;
   }
 
   /// Enqueues [args] without waiting and returns the task id.
@@ -318,7 +324,15 @@ class StemTaskHandle<TArgs, TResult> {
 
   TResult _decodeResult(Object? payload) {
     final decoder = definition.decodeResult;
-    if (decoder != null) return decoder(payload);
+    if (decoder != null) {
+      // EncodingResultBackend may already have decoded the stored
+      // payload through the registered result encoder (the same codec);
+      // only run the decoder when the payload is still in encoded form.
+      if (payload is TResult && payload is! Map && payload is! List) {
+        return payload;
+      }
+      return decoder(payload);
+    }
     return payload as TResult;
   }
 }
@@ -391,7 +405,22 @@ extension StemAppTaskExtension on StemApp {
       encodeArgs: (args) => {'value': resolvedArgsCodec.encode(args)},
       decodeArgs: (map) => resolvedArgsCodec.decode(map['value']),
       defaultOptions: effectiveOptions,
-      metadata: metadata,
+      // Mirror TaskDefinition.codec: a supplied result codec must also
+      // control persistence (worker serialization), not just decoding.
+      // An explicit metadata.resultEncoder still wins, as in the factory.
+      metadata: (resultCodec != null && metadata.resultEncoder == null)
+          ? TaskMetadata(
+              description: metadata.description,
+              tags: metadata.tags,
+              idempotent: metadata.idempotent,
+              attributes: metadata.attributes,
+              argsEncoder: metadata.argsEncoder,
+              resultEncoder: CodecTaskPayloadEncoder<TResult>(
+                idValue: '$name.result.codec',
+                codec: resultCodec,
+              ),
+            )
+          : metadata,
       decodeResult: resultCodec?.decode,
     );
     registry.register(

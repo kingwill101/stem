@@ -157,6 +157,49 @@ void main() {
       );
     });
 
+    test('DTO result round-trips through an explicit result codec', () async {
+      // The custom codec's wire shape ({'wrapped': ...}) differs from
+      // the JSON default, so this only passes when the codec's encoder
+      // is wired into worker serialization (not just handle decoding).
+      final app = await StemApp.memory();
+      addTearDown(app.close);
+
+      final make = app.task<String, _Dto>(
+        'make-dto',
+        (s) async => _Dto(name: s, n: s.length),
+        resultCodec: PayloadCodec<_Dto>(
+          encode: (dto) => {'wrapped': dto.toJson()},
+          decode: (payload) => _Dto.fromJson(
+            Map<String, dynamic>.from((payload! as Map)['wrapped'] as Map),
+          ),
+        ),
+      );
+
+      final dto = await make.run(
+        'Ada',
+        timeout: const Duration(seconds: 5),
+      );
+      expect(dto.name, 'Ada');
+      expect(dto.n, 3);
+    });
+
+    test('nullable and void results complete without value errors', () async {
+      final app = await StemApp.memory();
+      addTearDown(app.close);
+
+      final maybe = app.task<String, String?>(
+        'maybe-null',
+        (s) async => null,
+      );
+      expect(
+        await maybe.run('x', timeout: const Duration(seconds: 5)),
+        isNull,
+      );
+
+      final sink = app.task<String, void>('sink-void', (s) async {});
+      await sink.run('x', timeout: const Duration(seconds: 5));
+    });
+
     test('records and typed collections require an explicit codec', () async {
       final app = await StemApp.memory();
       addTearDown(app.close);
