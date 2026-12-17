@@ -329,6 +329,8 @@ return 1
     supportsDelayedDelivery: true,
     supportsPriorityOrdering: true,
     deliveryGuarantee: BrokerDeliveryGuarantee.atLeastOnce,
+    supportsBroadcastFanout: true,
+    supportsDurableBroadcastFanout: true,
     supportsQueueInspection: true,
     supportsLeaseExtension: true,
     supportsDeadLettering: true,

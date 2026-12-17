@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Add `sqliteStemApp(File)`: single-file app factory with migrations on open
+  and an embedded worker by default.
+- Capability honesty: SQLite broadcast fan-out is in-process/ephemeral.
+  `supportsDurableBroadcastFanout` is `false`; the legacy
+  `supportsBroadcastFanout` remains `true` but must not be read as
+  multi-process durable fan-out. Routing code keyed on the old flag should
+  move to the durable flag.
+
 ## 0.4.0
 
 - Implement `WorkflowConcurrentStore` with independent checkpoint invocations,

@@ -23,6 +23,16 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
+  group('capabilities', () {
+    test('broadcast fan-out is ephemeral, not durable', () async {
+      final broker = await SqliteBroker.open(dbFile);
+      addTearDown(broker.close);
+
+      expect(broker.capabilities.supportsBroadcastFanout, isTrue);
+      expect(broker.capabilities.supportsDurableBroadcastFanout, isFalse);
+    });
+  });
+
   group('consumer drain', () {
     for (final operation in ['cancel', 'close', 'cancel then close']) {
       test(

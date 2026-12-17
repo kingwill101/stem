@@ -175,6 +175,8 @@ Future<void> main() async {
       separateConsumerConnection: true,
       timingListener: timings.add,
     );
+    expect(broker.capabilities.supportsBroadcastFanout, isTrue);
+    expect(broker.capabilities.supportsDurableBroadcastFanout, isTrue);
     final stream = broker.consume(
       RoutingSubscription(
         queues: const [],

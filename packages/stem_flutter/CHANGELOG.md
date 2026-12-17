@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `StemFlutter.createApp` gains `scheduleStore`, `timezoneResolver`, and
+  `embedBeat` passthroughs for one-call named-timezone schedule registration.
+- Library dartdoc now states the no-background-guarantee and
+  admission-bounded `runUntilIdle` limits at the API surface.
+
 ## 0.5.0
 
 - Require Stem `>=0.6.0 <1.0.0`, aligning Flutter-owned workflow runtimes with

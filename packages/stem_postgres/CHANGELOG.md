@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Report `supportsDurableBroadcastFanout: true` (durable broadcast tables
+  were implemented but the capability defaulted to `false`).
+
 ## 0.4.0
 
 - Implement `WorkflowConcurrentStore` with independently persisted checkpoint

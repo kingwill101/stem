@@ -74,6 +74,14 @@ abstract class DashboardDataSource {
     Duration timeout,
   });
 
+  /// Live broker-published lifecycle events, when available.
+  ///
+  /// Workers opt in with `publishLifecycleEvents`; sources without a
+  /// broker event feed return an empty stream and the dashboard falls
+  /// back to polling synthesis. Live events carry
+  /// `metadata['source'] == 'live'` so they stay distinguishable.
+  Stream<DashboardEvent> get liveEvents => const Stream.empty();
+
   /// Releases any resources held by the data source.
   Future<void> close();
 }
@@ -110,6 +118,9 @@ class StemDashboardService implements DashboardDataSource {
   Future<void> Function()? _disposeContext;
   final Future<_DashboardRuntimeContext> Function()? _reloadRuntimeContext;
   Future<void>? _runtimeReconnectFuture;
+  final StreamController<DashboardEvent> _liveEvents =
+      StreamController<DashboardEvent>.broadcast();
+  final Map<String, QueueEvents> _queueListeners = {};
   Future<void> _runtimeOperationQueue = Future.value();
   final bool _ownsWorkflowStore;
   var _closed = false;
@@ -512,6 +523,12 @@ class StemDashboardService implements DashboardDataSource {
     if (_closed) return;
     _closed = true;
 
+    for (final listener in _queueListeners.values) {
+      await listener.close();
+    }
+    _queueListeners.clear();
+    await _liveEvents.close();
+
     if (_ownsWorkflowStore) {
       await _disposeWorkflowStore(_workflowStore);
     }
@@ -519,8 +536,46 @@ class StemDashboardService implements DashboardDataSource {
     await _disposeRuntimeContext();
   }
 
+  @override
+  Stream<DashboardEvent> get liveEvents => _liveEvents.stream;
+
+  void _ensureQueueListener(String queue) {
+    if (_closed || _queueListeners.containsKey(queue)) return;
+    if (!_broker.capabilities.supportsBroadcastFanout) return;
+    final listener = QueueEvents(
+      broker: _broker,
+      queue: queue,
+      consumerName: 'stem-dashboard-events',
+    );
+    _queueListeners[queue] = listener;
+    unawaited(
+      listener.start().then((_) {
+        listener.events.listen(
+          (event) {
+            if (_closed || _liveEvents.isClosed) return;
+            final payload = event.payload;
+            final type = payload['type']?.toString() ?? event.name;
+            final task = payload['task']?.toString() ?? 'unknown';
+            _liveEvents.add(
+              DashboardEvent(
+                title: 'Task $type',
+                timestamp:
+                    DateTime.tryParse(payload['timestamp']?.toString() ?? '') ??
+                    stemNow(),
+                summary: '$task on $queue',
+                metadata: {...payload, 'source': 'live', 'event': event.name},
+              ),
+            );
+          },
+          onError: (Object _, StackTrace _) {},
+        );
+      }),
+    );
+  }
+
   Future<List<QueueSummary>> _fetchQueueSummariesImpl() async {
     final queues = await _discoverQueues();
+    queues.forEach(_ensureQueueListener);
     final summaries = <QueueSummary>[];
 
     for (final queue in queues) {

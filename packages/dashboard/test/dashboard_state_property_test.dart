@@ -53,6 +53,9 @@ class _SequenceDashboardService implements DashboardDataSource {
   }) : _queueSnapshots = queueSnapshots,
        _workerSnapshots = workerSnapshots;
 
+  @override
+  Stream<DashboardEvent> get liveEvents => const Stream.empty();
+
   final List<List<QueueSummary>> _queueSnapshots;
   final List<List<WorkerStatus>> _workerSnapshots;
 

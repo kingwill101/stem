@@ -1,8 +1,11 @@
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stem/stem.dart' show FunctionTaskHandler;
+import 'package:stem/stem.dart'
+    show FunctionTaskHandler, ScheduleTimezoneResolver;
 import 'package:stem_flutter/stem_flutter.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 Future<Object?> _isolateTask(
   TaskInvocationContext context,
@@ -55,6 +58,29 @@ void main() {
       await expectLater(app.start(), throwsStateError);
     },
   );
+
+  test('named-timezone schedules work after one tz registration', () async {
+    // Pure-Dart embedded tz data: no rootBundle asset required on Flutter.
+    tzdata.initializeTimeZones();
+    final app = await StemFlutter.createApp(
+      timezoneResolver: ScheduleTimezoneResolver(tz.getLocation),
+    );
+    addTearDown(app.shutdown);
+
+    final greet = app.task<String, String>(
+      'flutter.tz.greet',
+      (name) async => name,
+    );
+    final entry = await greet.scheduleCron(
+      '0 9 * * *',
+      'Ada',
+      timezone: 'Europe/London',
+      id: 'flutter-tz-1',
+    );
+
+    expect(entry.timezone, 'Europe/London');
+    expect(entry.nextRunAt, isNotNull);
+  });
 
   test(
     'keeps core isolated execution without a Flutter worker protocol',

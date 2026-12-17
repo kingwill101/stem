@@ -15,6 +15,9 @@ class _RecordingService implements DashboardDataSource {
     this.taskStatuses = const [],
   });
 
+  @override
+  Stream<DashboardEvent> get liveEvents => const Stream.empty();
+
   final List<QueueSummary> queues;
   final List<WorkerStatus> workers;
   final List<DashboardTaskStatusEntry> taskStatuses;

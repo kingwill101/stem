@@ -11,6 +11,9 @@ import 'package:test/test.dart';
 
 class _FailingPollService implements DashboardDataSource {
   @override
+  Stream<DashboardEvent> get liveEvents => const Stream.empty();
+
+  @override
   Future<List<QueueSummary>> fetchQueueSummaries() async {
     throw StateError('queue failed');
   }
@@ -83,6 +86,9 @@ class _FailingPollService implements DashboardDataSource {
 }
 
 class _BacklogOnlyService implements DashboardDataSource {
+  @override
+  Stream<DashboardEvent> get liveEvents => const Stream.empty();
+
   @override
   Future<List<QueueSummary>> fetchQueueSummaries() async => const [
     QueueSummary(queue: 'default', pending: 999, inflight: 0, deadLetters: 0),

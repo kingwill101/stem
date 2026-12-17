@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Report `supportsDurableBroadcastFanout: true` (durable broadcast streams
+  were implemented but the capability defaulted to `false`).
+
 ## 0.4.0
 
 - Implement `WorkflowConcurrentStore` with per-invocation records and Lua-atomic

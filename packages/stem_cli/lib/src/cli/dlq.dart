@@ -268,7 +268,9 @@ class DlqReplayCommand extends Command<int> {
   final String name = 'replay';
 
   @override
-  final String description = 'Replay entries from the dead-letter queue.';
+  final String description =
+      'Replay entries from the dead-letter queue. '
+      '(Control: mutating; requires --yes or --dry-run.)';
 
   @override
   Future<int> run() async {
@@ -429,7 +431,9 @@ class DlqPurgeCommand extends Command<int> {
   final String name = 'purge';
 
   @override
-  final String description = 'Delete entries from the dead-letter queue.';
+  final String description =
+      'Delete entries from the dead-letter queue. '
+      '(Control: mutating; requires --yes.)';
 
   @override
   Future<int> run() async {

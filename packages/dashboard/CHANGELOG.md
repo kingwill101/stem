@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Added `DashboardDataSource.liveEvents`: `StemDashboardService` now
+  subscribes to each queue's broker events (`QueueEvents`) when the broker
+  advertises durable broadcast fanout, and `DashboardState` records them in
+  the event feed (`source: live`). Requires a broker with
+  `supportsDurableBroadcastFanout` (Postgres/Redis); polling is unchanged
+  otherwise. Verified by `dashboard_live_events_test` (+2) with
+  poll/property suites green.
+
 ## 0.2.0
 
 - Raised the minimum Dart SDK to 3.12.0 and the Ormed dependency to 0.3.0.

@@ -11,5 +11,6 @@ export 'src/workflow/sqlite_factories.dart'
         sqliteBrokerFactory,
         sqliteResultBackendFactory,
         sqliteRevokeStoreFactory,
+        sqliteStemApp,
         sqliteWorkflowStoreFactory;
 export 'src/workflow/sqlite_workflow_store.dart' show SqliteWorkflowStore;

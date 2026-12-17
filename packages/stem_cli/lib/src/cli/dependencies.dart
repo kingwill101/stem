@@ -16,6 +16,11 @@ import 'workflow_context.dart';
 typedef ScheduleContextBuilder = Future<ScheduleCliContext> Function();
 typedef WorkflowContextBuilder = Future<WorkflowCliContext> Function();
 
+/// Builds the fully registered app for `stem dev`. Only embedders who
+/// call `runStemCli(devAppBuilder: ...)` from their own entrypoint can
+/// provide this; the standalone binary has no user handlers to run.
+typedef DevAppBuilder = Future<StemApp> Function();
+
 class StemCommandDependencies {
   StemCommandDependencies({
     required this.out,
@@ -25,7 +30,9 @@ class StemCommandDependencies {
     required CliContextBuilder cliContextBuilder,
     ScheduleContextBuilder? scheduleContextBuilder,
     WorkflowContextBuilder? workflowContextBuilder,
-  }) : console = Console(
+    DevAppBuilder? devAppBuilder,
+  }) : _devAppBuilder = devAppBuilder,
+       console = Console(
          out: (line) => out.writeln(line),
          err: (line) => err.writeln(line),
          interactive: stdin.hasTerminal,
@@ -43,6 +50,11 @@ class StemCommandDependencies {
   final CliContextBuilder _cliContextBuilder;
   final ScheduleContextBuilder? _scheduleContextBuilder;
   final WorkflowContextBuilder? _workflowContextBuilder;
+  final DevAppBuilder? _devAppBuilder;
+
+  /// Builder for the `stem dev` command's app, when the embedder
+  /// provided one via `runStemCli(devAppBuilder: ...)`.
+  DevAppBuilder? get devAppBuilder => _devAppBuilder;
 
   Future<CliContext> createCliContext() => _cliContextBuilder();
 
