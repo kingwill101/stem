@@ -60,6 +60,55 @@ void main() {
     );
   }
 
+  test(
+    'closure-vocabulary aliases sleepFor/waitSignal work on hosted ctx',
+    () async {
+      final workflow = HostedWorkflow<String, String>(
+        name: 'host.aliases',
+        run: (context, input) async {
+          final first = await context.step('first', () => '$input:first');
+          await context.sleepFor(const Duration(milliseconds: 200));
+          final signal = await context.waitSignal<String>(
+            'paid',
+            timeout: const Duration(seconds: 20),
+          );
+          return context.step('second', () => '$first:$signal:second');
+        },
+      );
+      final app = await StemWorkflowApp.memory(
+        workflows: [workflow.bind(PayloadCodecRegistry())],
+      );
+      addTearDown(app.close);
+      final host = await WorkflowHost.attach(app: app, workflows: [workflow]);
+      addTearDown(host.close);
+
+      final result = host.execute(workflow, 'order-5');
+      // Events are not buffered: keep emitting until the watcher registers.
+      var resolved = false;
+      String? value;
+      Object? failure;
+      unawaited(
+        result.then(
+          (v) {
+            resolved = true;
+            value = v;
+          },
+          onError: (Object e) {
+            resolved = true;
+            failure = e;
+          },
+        ),
+      );
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      while (!resolved && DateTime.now().isBefore(deadline)) {
+        await app.emitSignal<String>('paid', 'yes');
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+      expect(failure, isNull);
+      expect(value, 'order-5:first:yes:second');
+    },
+  );
+
   test('sleep suspends once and preserves completed checkpoints', () async {
     var before = 0;
     var after = 0;

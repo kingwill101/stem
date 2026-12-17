@@ -7,55 +7,23 @@ import 'package:stem/stem.dart';
 
 // #region canvas-group
 Future<void> main() async {
-  final app = await StemApp.inMemory(
-    tasks: [
-      FunctionTaskHandler<int>(
-        name: 'square',
-        entrypoint: (context, args) async {
-          final value = args.requiredValue<int>('value');
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-          return value * value;
-        },
-      ),
-    ],
-    workerConfig: const StemWorkerConfig(
-      consumerName: 'group-worker',
-      concurrency: 2,
-      prefetchMultiplier: 1,
-    ),
-  );
-  await app.start();
+  final app = await StemApp.memory();
 
-  final canvas = app.canvas;
-  final dispatch = await canvas.group([
-    task('square', args: <String, Object?>{'value': 2}),
-    task('square', args: <String, Object?>{'value': 3}),
-    task('square', args: <String, Object?>{'value': 4}),
-  ]);
-
-  await _waitFor(() async {
-    final status = await app.getGroupStatus(dispatch.groupId);
-    return status?.results.length == 3;
+  final square = app.task<int, int>('square', (value) async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    return value * value;
   });
 
-  final groupStatus = await app.getGroupStatus(dispatch.groupId);
-  final values = groupStatus?.resultValues<int>().values.toList();
+  final dispatch = await app.group(square, [2, 3, 4]);
+  final values = await dispatch.results
+      .map((result) => result.value)
+      .toList()
+      .timeout(const Duration(seconds: 10));
+  await dispatch.dispose();
+
   print('Group results: $values');
 
   await app.close();
-}
-
-Future<void> _waitFor(
-  Future<bool> Function() predicate, {
-  Duration timeout = const Duration(seconds: 5),
-  Duration pollInterval = const Duration(milliseconds: 50),
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (DateTime.now().isBefore(deadline)) {
-    if (await predicate()) return;
-    await Future<void>.delayed(pollInterval);
-  }
-  throw TimeoutException('Timed out waiting for group completion', timeout);
 }
 
 // #endregion canvas-group

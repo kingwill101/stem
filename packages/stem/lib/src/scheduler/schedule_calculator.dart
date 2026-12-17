@@ -61,6 +61,20 @@ class ScheduleCalculator {
     bool includeJitter = true,
   }) {
     final spec = entry.spec;
+    final timezoneName = entry.timezone;
+    if (_timezoneResolver == null &&
+        timezoneName != null &&
+        timezoneName.trim().isNotEmpty &&
+        timezoneName != 'UTC' &&
+        timezoneName != 'Etc/UTC') {
+      throw StateError(
+        'Schedule "${entry.id}" requests timezone "$timezoneName" but '
+        'this calculator has no timezone resolver, so the schedule would '
+        'silently fire in UTC. Configure ScheduleCalculator with '
+        'ScheduleTimezoneResolver(tz.getLocation) and load the timezone '
+        'database before evaluating timezone-aware schedules.',
+      );
+    }
     final location = _timezoneResolver?.resolve(entry.timezone);
     final base = entry.lastRunAt ?? now;
     DateTime next;

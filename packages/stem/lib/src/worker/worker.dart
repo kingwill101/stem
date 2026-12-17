@@ -117,6 +117,7 @@ import 'package:stem/src/core/encoder_keys.dart';
 import 'package:stem/src/core/envelope.dart';
 import 'package:stem/src/core/payload_codec.dart';
 import 'package:stem/src/core/payload_map.dart';
+import 'package:stem/src/core/queue_events.dart';
 import 'package:stem/src/core/retry.dart';
 import 'package:stem/src/core/stem.dart';
 import 'package:stem/src/core/stem_event.dart';
@@ -734,6 +735,42 @@ class Worker {
     if (!_events.isClosed) {
       _events.add(event);
     }
+    if (lifecycleConfig.publishLifecycleEvents) {
+      _publishLifecycleEvent(event);
+    }
+  }
+
+  /// Publishes terminal lifecycle events to the broker queue-events
+  /// channel (`stem.task.<type>`) for cross-process observers.
+  ///
+  /// Fire-and-forget by design: publishing must never delay or fail task
+  /// execution, so broker errors are swallowed.
+  void _publishLifecycleEvent(WorkerEvent event) {
+    const publishable = <WorkerEventType>{
+      WorkerEventType.completed,
+      WorkerEventType.failed,
+      WorkerEventType.retried,
+      WorkerEventType.revoked,
+    };
+    final envelope = event.envelope;
+    if (envelope == null || !publishable.contains(event.type)) return;
+    unawaited(
+      QueueEventsProducer(broker: broker)
+          .emit(
+            envelope.queue,
+            'stem.task.${event.type.name}',
+            payload: {
+              'taskId': envelope.id,
+              'task': envelope.name,
+              'queue': envelope.queue,
+              'type': event.type.name,
+              'timestamp': event.timestamp.toUtc().toIso8601String(),
+              if (consumerName != null) 'consumer': consumerName,
+              if (event.error != null) 'error': event.error.toString(),
+            },
+          )
+          .catchError((Object _) => ''),
+    );
   }
 
   /// Current active concurrency for isolate-backed tasks.

@@ -11,6 +11,8 @@ dependencies:
     path: ../../../stem_redis
   stem_postgres:
     path: ../../../stem_postgres
+  stem_sqlite:
+    path: ../../../stem_sqlite
   contextual: ^2.0.0
 
 dev_dependencies:
@@ -23,3 +25,5 @@ dependency_overrides:
     path: ../../../stem_redis
   stem_postgres:
     path: ../../../stem_postgres
+  stem_sqlite:
+    path: ../../../stem_sqlite

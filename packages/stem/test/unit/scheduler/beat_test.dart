@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:stem/memory.dart';
 import 'package:stem/stem.dart';
+import 'package:stem/testing.dart';
 import 'package:test/test.dart';
 
 class _BlockingScheduleStore extends InMemoryScheduleStore {
@@ -201,6 +202,56 @@ void main() {
         broker.dispose();
       },
     );
+
+    test('zone fake clock drives due schedules without real waiting', () async {
+      // Uniform virtual time: Beat/ScheduleRunner and the in-memory store
+      // read stemNow(), so a zone fake clock makes a schedule due a day
+      // in the future fire under a manual tick — no real timers involved.
+      final broker = InMemoryBroker();
+      final store = InMemoryScheduleStore();
+      final beat = Beat(
+        store: store,
+        broker: broker,
+        lockStore: InMemoryLockStore(),
+      );
+      addTearDown(() async {
+        await beat.stop();
+        broker.dispose();
+      });
+
+      final t0 = DateTime.utc(2030);
+      final clock = FakeStemClock(t0);
+      await withStemClock(clock, () async {
+        await store.upsert(
+          ScheduleEntry(
+            id: 'virtual-once',
+            taskName: 'noop',
+            queue: 'default',
+            spec: ClockedScheduleSpec(
+              runAt: t0.add(const Duration(days: 1)),
+            ),
+          ),
+        );
+        final deliveryFuture = broker
+            .consume(
+              RoutingSubscription.singleQueue('default'),
+              consumerName: 'virtual-clock-test',
+            )
+            .first
+            .timeout(const Duration(seconds: 2));
+
+        await beat.runOnce();
+        final pending = await store.get('virtual-once');
+        expect(pending!.nextRunAt, t0.add(const Duration(days: 1)));
+
+        clock.advance(const Duration(days: 1, seconds: 1));
+        await beat.runOnce();
+
+        final delivery = await deliveryFuture;
+        expect(delivery.envelope.name, 'noop');
+        await broker.ack(delivery);
+      });
+    });
 
     test('disables one-shot schedules after execution', () async {
       final broker = InMemoryBroker();

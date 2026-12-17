@@ -68,6 +68,71 @@ void main() {
       }
     });
 
+    test('memory auto-starts the embedded worker and executes', () async {
+      final handler = FunctionTaskHandler<String>(
+        name: 'test.memory-greet',
+        entrypoint: (context, args) async => 'Hello, ${args['name']}',
+        runInIsolate: false,
+      );
+
+      final app = await StemApp.memory(tasks: [handler]);
+      try {
+        expect(app.isStarted, isTrue);
+
+        final taskId = await app.enqueue(
+          'test.memory-greet',
+          args: const {'name': 'Ada'},
+        );
+        final completed = await app.waitForTask<String>(
+          taskId,
+          timeout: const Duration(seconds: 2),
+        );
+        expect(completed?.value, 'Hello, Ada');
+      } finally {
+        await app.close();
+      }
+      expect(app.isStarted, isFalse);
+    });
+
+    test('memory with autoStart false does not start the worker', () async {
+      final app = await StemApp.memory(autoStart: false);
+      try {
+        expect(app.isStarted, isFalse);
+      } finally {
+        await app.close();
+      }
+    });
+
+    test('memory propagates the app namespace to broker and worker', () async {
+      final app = await StemApp.memory(namespace: 'acme');
+      try {
+        expect(app.namespace, 'acme');
+        expect((app.broker as InMemoryBroker).namespace, 'acme');
+        expect(app.worker.namespace, 'acme');
+      } finally {
+        await app.close();
+      }
+
+      final defaulted = await StemApp.memory();
+      try {
+        expect(defaulted.namespace, 'stem');
+      } finally {
+        await defaulted.close();
+      }
+    });
+
+    test(
+      'workflow memory propagates namespace to the underlying app',
+      () async {
+        final app = await StemWorkflowApp.memory(namespace: 'acme');
+        try {
+          expect(app.app.namespace, 'acme');
+        } finally {
+          await app.close();
+        }
+      },
+    );
+
     test('inMemory exposes task and group status helpers', () async {
       final taskHandler = FunctionTaskHandler<String>(
         name: 'test.status.task',

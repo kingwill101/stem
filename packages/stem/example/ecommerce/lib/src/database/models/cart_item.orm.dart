@@ -191,6 +191,7 @@ class CartItemModels {
       Model.findOrFail<$CartItemModel>(id, connection: connection);
 
   static Future<List<$CartItemModel>> all({String? connection}) =>
+      // ignore: ormed/ormed_get_without_limit
       Model.all<$CartItemModel>(connection: connection);
 
   static Future<int> count({String? connection}) =>

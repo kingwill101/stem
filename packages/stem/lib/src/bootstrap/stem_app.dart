@@ -14,8 +14,12 @@ import 'package:stem/src/core/task_payload_encoder.dart';
 import 'package:stem/src/core/task_result.dart';
 import 'package:stem/src/core/unique_task_coordinator.dart';
 import 'package:stem/src/memory.dart' show InMemoryRevokeStore;
+import 'package:stem/src/memory/scheduler/in_memory_schedule_store.dart';
 import 'package:stem/src/routing/routing_config.dart';
 import 'package:stem/src/routing/routing_registry.dart';
+import 'package:stem/src/scheduler/beat.dart';
+import 'package:stem/src/scheduler/schedule_calculator.dart';
+import 'package:stem/src/scheduler/schedule_spec.dart';
 import 'package:stem/src/security/signing.dart';
 import 'package:stem/src/worker/worker.dart';
 import 'package:stem/src/worker/worker_operation_scope.dart';
@@ -51,7 +55,12 @@ class StemApp implements StemTaskApp {
     required this.stem,
     required this.worker,
     required List<Future<void> Function()> disposers,
-  }) : _disposers = disposers {
+    ScheduleStore? scheduleStore,
+    bool embedBeat = true,
+    this.namespace = 'stem',
+  }) : _disposers = disposers,
+       scheduleStore = scheduleStore ?? InMemoryScheduleStore(),
+       _embedBeat = embedBeat {
     canvas = Canvas(
       broker: broker,
       backend: backend,
@@ -77,6 +86,23 @@ class StemApp implements StemTaskApp {
 
   /// Worker managed by the helper.
   final Worker worker;
+
+  /// Schedule store holding recurring entries registered on task handles.
+  ///
+  /// Defaults to a process-local [InMemoryScheduleStore] shared with the
+  /// embedded [Beat] started by [start]. Custom (shared) stores are not
+  /// auto-embedded: run a separate Beat process for those (see below).
+  final ScheduleStore scheduleStore;
+
+  /// Logical namespace shared by this app's default broker and worker
+  /// heartbeat/control channels (`stem` unless configured).
+  ///
+  /// Custom broker/backend factories keep their own adapter namespaces
+  /// (advanced override); the app-level value applies to resources the
+  /// app constructs itself.
+  final String namespace;
+
+  final bool _embedBeat;
 
   /// Canvas facade used for chains, groups, and chords.
   late final Canvas canvas;
@@ -227,6 +253,15 @@ class StemApp implements StemTaskApp {
   Future<void> _start() async {
     try {
       await worker.start();
+      // Single-process scheduling: an embedded Beat ticks the app-owned
+      // in-memory schedule store. Shared stores are deliberately not
+      // embedded — a separate Beat process owns those entries, so the
+      // two can never double-fire.
+      if (_embedBeat && scheduleStore is InMemoryScheduleStore) {
+        final beat = Beat(store: scheduleStore, broker: broker);
+        await beat.start();
+        _insertAutoDisposers([beat.stop]);
+      }
       _started = _shutdownFuture == null;
     } on Object {
       // A partially started worker cannot safely be restarted. Retain the
@@ -349,6 +384,13 @@ class StemApp implements StemTaskApp {
   Future<void> close() => shutdown();
 
   /// Creates a new Stem application with the provided configuration.
+  ///
+  /// [timezoneResolver] (typically `tz.getLocation` after
+  /// `initializeTimeZones()`) enables named-timezone schedules on the
+  /// default in-memory schedule store; without it, non-UTC named zones
+  /// fail loudly at registration instead of silently computing in UTC.
+  /// Ignored when a custom [scheduleStore] is supplied (configure that
+  /// store's calculator yourself).
   static Future<StemApp> create({
     StemModule? module,
     Iterable<StemModule> modules = const [],
@@ -363,6 +405,10 @@ class StemApp implements StemTaskApp {
     Iterable<Middleware> middleware = const [],
     PayloadSigner? signer,
     RoutingRegistry? routing,
+    ScheduleStore? scheduleStore,
+    ScheduleTimezoneResolver? timezoneResolver,
+    bool embedBeat = true,
+    String namespace = 'stem',
     TaskPayloadEncoderRegistry? encoderRegistry,
     TaskPayloadEncoder resultEncoder = const JsonTaskPayloadEncoder(),
     TaskPayloadEncoder argsEncoder = const JsonTaskPayloadEncoder(),
@@ -378,7 +424,8 @@ class StemApp implements StemTaskApp {
     final taskRegistry = registry ?? InMemoryTaskRegistry();
     registerModuleTaskHandlers(taskRegistry, allTasks);
 
-    final brokerFactory = broker ?? StemBrokerFactory.inMemory();
+    final brokerFactory =
+        broker ?? StemBrokerFactory.inMemory(namespace: namespace);
     final backendFactory = backend ?? StemBackendFactory.inMemory();
     final disposers = <Future<void> Function()>[];
     try {
@@ -450,7 +497,9 @@ class StemApp implements StemTaskApp {
         heartbeatInterval: workerConfig.heartbeatInterval,
         workerHeartbeatInterval: workerConfig.workerHeartbeatInterval,
         heartbeatTransport: workerConfig.heartbeatTransport,
-        heartbeatNamespace: workerConfig.heartbeatNamespace,
+        heartbeatNamespace: workerConfig.heartbeatNamespace != 'stem'
+            ? workerConfig.heartbeatNamespace
+            : namespace,
         autoscale: workerConfig.autoscale,
         lifecycle: workerConfig.lifecycle,
         observability: workerConfig.observability,
@@ -468,6 +517,17 @@ class StemApp implements StemTaskApp {
         stem: stem,
         worker: worker,
         disposers: disposers,
+        scheduleStore:
+            scheduleStore ??
+            (timezoneResolver == null
+                ? null
+                : InMemoryScheduleStore(
+                    calculator: ScheduleCalculator(
+                      timezoneResolver: timezoneResolver,
+                    ),
+                  )),
+        embedBeat: embedBeat,
+        namespace: namespace,
       );
     } on Object catch (error, stackTrace) {
       try {
@@ -489,19 +549,79 @@ class StemApp implements StemTaskApp {
     TaskPayloadEncoder resultEncoder = const JsonTaskPayloadEncoder(),
     TaskPayloadEncoder argsEncoder = const JsonTaskPayloadEncoder(),
     Iterable<TaskPayloadEncoder> additionalEncoders = const [],
+    ScheduleStore? scheduleStore,
+    ScheduleTimezoneResolver? timezoneResolver,
+    bool embedBeat = true,
+    String namespace = 'stem',
   }) {
     return StemApp.create(
       module: module,
       modules: modules,
       tasks: tasks,
-      broker: StemBrokerFactory.inMemory(),
+      broker: StemBrokerFactory.inMemory(namespace: namespace),
       backend: StemBackendFactory.inMemory(),
       workerConfig: workerConfig,
+      scheduleStore: scheduleStore,
+      timezoneResolver: timezoneResolver,
+      embedBeat: embedBeat,
+      namespace: namespace,
       encoderRegistry: encoderRegistry,
       resultEncoder: resultEncoder,
       argsEncoder: argsEncoder,
       additionalEncoders: additionalEncoders,
     );
+  }
+
+  /// Creates a single-process in-memory application and, by default,
+  /// starts its embedded worker immediately.
+  ///
+  /// This is the zero-configuration starting point for tests, scripts,
+  /// and local development: producer, result observer, and worker share
+  /// one registry and one in-memory broker/backend by construction, so
+  /// no registration, namespace, or serialization wiring can drift apart.
+  ///
+  /// State is process-local and does not survive process death. Delivery
+  /// is at-least-once, not exactly-once — external effects still need
+  /// idempotency keys. Pass [autoStart] `false` for producer-only
+  /// processes that must not embed a worker, and call [start] explicitly
+  /// if consumption is needed later.
+  static Future<StemApp> memory({
+    StemModule? module,
+    Iterable<StemModule> modules = const [],
+    Iterable<TaskHandler<Object?>> tasks = const [],
+    StemWorkerConfig workerConfig = const StemWorkerConfig(),
+    TaskPayloadEncoderRegistry? encoderRegistry,
+    TaskPayloadEncoder resultEncoder = const JsonTaskPayloadEncoder(),
+    TaskPayloadEncoder argsEncoder = const JsonTaskPayloadEncoder(),
+    Iterable<TaskPayloadEncoder> additionalEncoders = const [],
+    ScheduleStore? scheduleStore,
+    ScheduleTimezoneResolver? timezoneResolver,
+    bool embedBeat = true,
+    String namespace = 'stem',
+    bool autoStart = true,
+  }) async {
+    final app = await inMemory(
+      module: module,
+      modules: modules,
+      tasks: tasks,
+      workerConfig: workerConfig,
+      encoderRegistry: encoderRegistry,
+      resultEncoder: resultEncoder,
+      argsEncoder: argsEncoder,
+      additionalEncoders: additionalEncoders,
+      scheduleStore: scheduleStore,
+      timezoneResolver: timezoneResolver,
+      embedBeat: embedBeat,
+      namespace: namespace,
+    );
+    if (!autoStart) return app;
+    try {
+      await app.start();
+    } on Object {
+      await app.shutdown();
+      rethrow;
+    }
+    return app;
   }
 
   /// Creates an app from a single backend URL plus adapter wiring.

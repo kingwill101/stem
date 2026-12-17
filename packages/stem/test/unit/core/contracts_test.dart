@@ -22,6 +22,8 @@ void main() {
         BrokerDeliveryGuarantee.unknown,
       );
       expect(capabilities.supportsBroadcastFanout, isTrue);
+      // Fan-out alone does not imply durability; the flag defaults off.
+      expect(capabilities.supportsDurableBroadcastFanout, isFalse);
       expect(capabilities.supportsQueueInspection, isTrue);
       expect(capabilities.supportsLeaseExtension, isFalse);
       expect(capabilities.supportsDeadLetterReplay, isFalse);
@@ -34,6 +36,11 @@ void main() {
       expect(broker, isA<LeaseBroker>());
       expect(broker, isA<InspectableBroker>());
       expect(broker, isA<DeadLetterBroker>());
+
+      // In-memory fan-out is process-local and ephemeral, never durable.
+      final capabilities = (broker as BrokerCapabilitiesProvider).capabilities;
+      expect(capabilities.supportsBroadcastFanout, isTrue);
+      expect(capabilities.supportsDurableBroadcastFanout, isFalse);
     });
   });
 

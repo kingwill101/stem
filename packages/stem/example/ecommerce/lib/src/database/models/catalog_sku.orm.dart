@@ -149,6 +149,7 @@ class CatalogSkuModels {
       Model.findOrFail<$CatalogSkuModel>(id, connection: connection);
 
   static Future<List<$CatalogSkuModel>> all({String? connection}) =>
+      // ignore: ormed/ormed_get_without_limit
       Model.all<$CatalogSkuModel>(connection: connection);
 
   static Future<int> count({String? connection}) =>

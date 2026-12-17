@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+- Add the simple app surface: `StemApp.memory`/`StemApp.task` handles,
+  `StemWorkflowApp.memory`/`workflow` closure handles with `ctx.step`/
+  `sleep`/`waitSignal` and inline compensations, Canvas plain functions over
+  handles, and scheduler sugar on task handles. Existing typed core
+  (`TaskDefinition`, `HostedWorkflow`, codegen) is unchanged underneath.
+- Thread `StemApp.namespace` into broker factories, add
+  `BrokerCapabilities.supportsDurableBroadcastFanout`, and make HMAC
+  signature comparison constant-time.
+- Add `timezoneResolver` to `StemApp.create`/`inMemory`/`memory` so
+  named-timezone schedules work through the default schedule store.
+- Unify generated and closure handles into shared types:
+  `StemTaskHandle.fromDefinition` binds generated `TaskDefinition`s, and
+  `StemWorkflowApp.workflow`/`workflowRef` both return the single
+  `StemWorkflowHandle` type (breaking: closure `submit` now returns the
+  run id and `observe(runId, {timeout})` returns the typed result —
+  matching ref handles; `StemWorkflowRefHandle` is removed. Use
+  `WorkflowHost` directly when you need `HostedRun` status/watch).
+- Add `replaySoakWorkflow` + `ReplaySoakDivergenceError` to
+  `package:stem/testing.dart`, `mockSteps` step substitution on closure
+  workflows, and `unique`/`uniqueFor`/`rateLimit` sugar on task handles.
+- Export `FakeWorkflowClock` from `package:stem/testing.dart` and thread
+  `WorkflowClock` through `StemWorkflowApp` factories for virtual-time tests.
+- Fix `step<void>` hanging on closure/hosted workflows: `PayloadCodecRegistry`
+  now has a built-in `void` codec (encodes as null), so fire-and-forget steps
+  checkpoint and complete.
+- Coordinated pinning for this release train: stem 0.6.x with adapters and
+  `stem_cli` 0.4.x, `stem_builder`/`stem_flutter` 0.5.x. Pin them together.
+
 ## 0.6.0
 
 - Support overlapping named script checkpoints through ordinary `Future.wait`

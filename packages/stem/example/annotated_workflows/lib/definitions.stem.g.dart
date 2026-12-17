@@ -1,7 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: unused_element, unnecessary_lambdas, omit_local_variable_types, unused_import
 
-part of 'definitions.dart';
+part of "definitions.dart";
 
 abstract final class StemPayloadCodecs {
   static final PayloadCodec<WelcomeWorkflowResult> welcomeWorkflowResult =
@@ -249,15 +249,15 @@ Future<Object?> _stemTaskAdapter0(
   TaskInvocationContext context,
   Map<String, Object?> args,
 ) async {
-  return await Future<Object?>.value(sendEmail(args, context: context));
+  return await Future<Object?>.sync(() => sendEmail(args, context: context));
 }
 
 Future<Object?> _stemTaskAdapter1(
   TaskInvocationContext context,
   Map<String, Object?> args,
 ) async {
-  return await Future<Object?>.value(
-    sendEmailTyped(
+  return await Future<Object?>.sync(
+    () => sendEmailTyped(
       StemPayloadCodecs.emailDispatch.decode(_stemRequireArg(args, "dispatch")),
       context: context,
     ),
@@ -299,22 +299,26 @@ abstract final class StemTaskDefinitions {
 final List<TypedTaskHandler<Object?, Object?>> _stemTasks =
     <TypedTaskHandler<Object?, Object?>>[
       StemTaskDefinitions.sendEmail.handler(
-        entrypoint: (context, args) => sendEmail(
-          args,
-          context: _stemTaskInvocationContext(
-            context,
-            StemTaskDefinitions.sendEmail.encodeArgs(args),
+        entrypoint: (context, args) => Future<Object?>.sync(
+          () => sendEmail(
+            args,
+            context: _stemTaskInvocationContext(
+              context,
+              StemTaskDefinitions.sendEmail.encodeArgs(args),
+            ),
           ),
         ),
         executionMode: TaskExecutionMode.isolate,
         isolateEntrypoint: _stemTaskAdapter0,
       ),
       StemTaskDefinitions.sendEmailTyped.handler(
-        entrypoint: (context, args) => sendEmailTyped(
-          args,
-          context: _stemTaskInvocationContext(
-            context,
-            StemTaskDefinitions.sendEmailTyped.encodeArgs(args),
+        entrypoint: (context, args) => Future<EmailDeliveryReceipt>.sync(
+          () => sendEmailTyped(
+            args,
+            context: _stemTaskInvocationContext(
+              context,
+              StemTaskDefinitions.sendEmailTyped.encodeArgs(args),
+            ),
           ),
         ),
         executionMode: TaskExecutionMode.isolate,

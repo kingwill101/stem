@@ -18,10 +18,17 @@ description: >-
 - Keep task arguments and results within the configured payload contract.
   Use `enqueueValue` with an explicit `Codec<T, Object?>` for a typed value
   that is not covered by the configured codec registry.
-- Prefer a generated typed task definition when `stem_builder` is in use. For
-  hand-written code, construct a `TaskDefinition` explicitly and enqueue its
-  `buildCall`; do not assume that a registry will infer a codec for an
-  unregistered Dart type.
+- For new hand-written code, prefer the app front door:
+  `StemApp.memory()` (or `StemFlutter.createApp` / `sqliteStemApp`) plus
+  `app.task<T, R>(name, handler)` handles with `run`/`delay`. Default codecs
+  cover primitives, `Object`, `List<Object?>`, `Map<String, Object?>` and
+  nullable variants; pass an explicit `codec:` for DTOs, records, enums,
+  `DateTime`, typed collections, and other shapes. Reflection-based
+  auto-derivation does not exist (impossible on Flutter/AOT/web).
+- Generated typed definitions (`stem_builder`) and manual `TaskDefinition`
+  remain fully supported as the advanced layer. When hand-writing a
+  `TaskDefinition`, enqueue its `buildCall`; do not assume that a registry
+  will infer a codec for an unregistered Dart type.
 - Treat delivery as at-least-once. Retries and lease recovery can run a
   handler again, so make external side effects idempotent and use an
   application idempotency key where needed. Stem does not promise exactly-once
@@ -35,7 +42,23 @@ description: >-
   scheduler. Mobile background execution needs platform scheduling and policy
   outside Stem.
 
-## Example: in-memory task
+## Example: app-object task (front door)
+
+```dart
+import 'package:stem/stable.dart';
+
+Future<void> main() async {
+  final app = await StemApp.memory();
+  final greet = app.task<String, String>(
+    'greet',
+    (name) async => 'Hello, $name',
+  );
+  print(await greet.run('Ada', timeout: const Duration(seconds: 5)));
+  await app.close();
+}
+```
+
+## Example: manual in-memory task (advanced)
 
 ```dart
 import 'dart:async';

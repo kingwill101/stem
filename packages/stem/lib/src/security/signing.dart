@@ -1,7 +1,6 @@
 import 'dart:collection';
 import 'dart:convert';
 
-import 'package:collection/collection.dart';
 import 'package:contextual/contextual.dart';
 import 'package:crypto/crypto.dart' as legacy_crypto show Hmac, sha256;
 import 'package:cryptography/cryptography.dart' as crypt;
@@ -215,6 +214,19 @@ class SigningConfig {
   }
 }
 
+/// Compares two digests without short-circuiting on the first mismatch.
+///
+/// HMAC-SHA256 digests have a public fixed length, so the length check
+/// itself leaks nothing; the loop always visits every byte.
+bool _constantTimeDigestEquals(List<int> actual, List<int> expected) {
+  if (actual.length != expected.length) return false;
+  var diff = 0;
+  for (var i = 0; i < actual.length; i++) {
+    diff |= actual[i] ^ expected[i];
+  }
+  return diff == 0;
+}
+
 /// Handles signing and verification of envelope payloads.
 class PayloadSigner {
   /// Creates a payload signer for the provided [config].
@@ -364,8 +376,7 @@ class PayloadSigner {
       secret,
     ).convert(utf8.encode(canonical));
 
-    const eq = ListEquality<int>();
-    if (!eq.equals(actual, expected.bytes)) {
+    if (!_constantTimeDigestEquals(actual, expected.bytes)) {
       throw SignatureVerificationException('signature mismatch', keyId: keyId);
     }
   }

@@ -5,6 +5,12 @@
 ///
 /// This entrypoint excludes VM worker lifecycle, process signals, isolate
 /// transport, filesystem stores, and host-specific configuration.
+///
+/// Delivery semantics are unchanged from the core: at-least-once, never
+/// exactly-once. When no atomic-claim lock store is configured, concurrent
+/// one-shot schedule runners can both dispatch the same due entry, so
+/// handlers must be idempotent. Publication and schedule persistence are
+/// not transactional across a crash.
 library;
 
 export 'src/core/contracts.dart';

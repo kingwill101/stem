@@ -4,7 +4,9 @@ import 'dart:convert';
 /// Optional typed lookup of standard payload codecs with JSON defaults.
 ///
 /// Built-ins cover scalar JSON values, [Object], `List<Object?>`, and
-/// `Map<String, Object?>`, including nullable variants. More specific
+/// `Map<String, Object?>`, including nullable variants, plus `void`
+/// (encoded as null) so fire-and-forget steps/tasks checkpoint normally.
+/// More specific
 /// collection types and DTOs require explicit registration.
 /// No `fromJson` is discovered. Custom codecs are format-agnostic and must
 /// produce values supported by the selected transport and persistence backend.
@@ -23,7 +25,10 @@ class PayloadCodecRegistry {
   static final Map<Type, Object> _defaults = _jsonDefaults();
 
   static Map<Type, Object> _jsonDefaults() {
-    final codecs = <Type, Object>{Null: _JsonCodec<Null>()};
+    final codecs = <Type, Object>{
+      Null: _JsonCodec<Null>(),
+      _typeOf<void>(): _VoidCodec(),
+    };
     _addDefault<String>(codecs);
     _addDefault<bool>(codecs);
     _addDefault<int>(codecs);
@@ -111,6 +116,16 @@ class _JsonCodec<T> extends Codec<T, Object?> {
       '${value.runtimeType}.',
     );
   });
+}
+
+class _VoidCodec extends Codec<void, Object?> {
+  @override
+  Converter<void, Object?> get encoder =>
+      _FunctionConverter<void, Object?>((_) => null);
+
+  @override
+  Converter<Object?, void> get decoder =>
+      _FunctionConverter<Object?, void>((_) {});
 }
 
 class _NullableCodec<T> extends Codec<T?, Object?> {

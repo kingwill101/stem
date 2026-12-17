@@ -209,6 +209,7 @@ class WorkerLifecycleConfig {
     this.forceShutdownAfter = const Duration(seconds: 10),
     this.maxTasksPerIsolate,
     this.maxMemoryPerIsolateBytes,
+    this.publishLifecycleEvents = false,
   });
 
   /// Whether to install default process signal handlers for the host platform.
@@ -222,6 +223,17 @@ class WorkerLifecycleConfig {
 
   /// Max tasks per isolate before recycling; `null` disables the limit.
   final int? maxTasksPerIsolate;
+
+  /// Whether terminal task lifecycle events (`completed`, `failed`,
+  /// `retried`, `revoked`) are also published to the broker as queue
+  /// events (`stem.task.<type>`) for cross-process observers such as the
+  /// dashboard. Off by default: publishing costs a broadcast fan-out per
+  /// terminal event and is only visible to subscribers on brokers with
+  /// broadcast support (durable fan-out needs
+  /// `BrokerCapabilities.supportsDurableBroadcastFanout`). Heartbeats and
+  /// progress are never published. Publish failures are swallowed — they
+  /// must never affect task execution.
+  final bool publishLifecycleEvents;
 
   /// Post-task process RSS threshold for recycling the task isolate.
   ///
@@ -237,6 +249,7 @@ class WorkerLifecycleConfig {
     Duration? forceShutdownAfter,
     int? maxTasksPerIsolate,
     int? maxMemoryPerIsolateBytes,
+    bool? publishLifecycleEvents,
   }) {
     return WorkerLifecycleConfig(
       installSignalHandlers:
@@ -246,6 +259,8 @@ class WorkerLifecycleConfig {
       maxTasksPerIsolate: maxTasksPerIsolate ?? this.maxTasksPerIsolate,
       maxMemoryPerIsolateBytes:
           maxMemoryPerIsolateBytes ?? this.maxMemoryPerIsolateBytes,
+      publishLifecycleEvents:
+          publishLifecycleEvents ?? this.publishLifecycleEvents,
     );
   }
 }
