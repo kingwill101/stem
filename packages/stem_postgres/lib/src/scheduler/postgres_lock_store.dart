@@ -70,6 +70,24 @@ class PostgresLockStore implements LockStore {
     String? owner,
   }) async {
     final ownerValue = _owner(owner);
+    // Concurrent first acquisitions race on the INSERT below: the loser
+    // waits out the winner's commit via ON CONFLICT, but its transaction
+    // snapshot may still not see the winner's row (REPEATABLE READ, or
+    // newer Ormed transaction defaults). Retry on a fresh snapshot so
+    // the loser observes the row and correctly returns null (held) —
+    // or takes over if the winner's lock already expired.
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        return await _acquireOnce(key, ownerValue, ttl);
+      } on _LockRowMissing {
+        if (attempt == 4) break;
+        await Future<void>.delayed(Duration(milliseconds: 10 * (attempt + 1)));
+      }
+    }
+    throw StateError('Lock row was not created: $namespace/$key');
+  }
+
+  Future<Lock?> _acquireOnce(String key, String ownerValue, Duration ttl) {
     final now = stemNow().toUtc();
     final expiresAt = now.add(ttl);
     return _connections.runInTransaction((ctx) async {
@@ -83,7 +101,7 @@ class PostgresLockStore implements LockStore {
 INSERT INTO stem_locks
   (key, namespace, owner, expires_at, created_at, fencing_token)
 VALUES (?, ?, ?, ?, ?, ?)
-ON CONFLICT (key) DO NOTHING
+ON CONFLICT (namespace, key) DO NOTHING
 RETURNING fencing_token
 ''',
         [key, namespace, ownerValue, expiresAt, now, 1],
@@ -137,7 +155,7 @@ WHERE key = ? AND namespace = ?
         );
       }
 
-      throw StateError('Lock row was not created: $namespace/$key');
+      throw const _LockRowMissing();
     });
   }
 
@@ -237,4 +255,14 @@ class _PostgresLock implements FencedLock {
   Future<void> release() async {
     await store._release(key, owner);
   }
+}
+
+/// Internal signal: the INSERT conflicted but the winner's row is not
+/// visible in this transaction's snapshot yet. Retried by `acquire` on a
+/// fresh snapshot; never escapes the lock store.
+final class _LockRowMissing implements Exception {
+  const _LockRowMissing();
+
+  @override
+  String toString() => 'Lock row not visible in transaction snapshot';
 }
