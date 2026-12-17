@@ -169,3 +169,21 @@ uses the legacy unconditional `ResultBackend.set` path.
 ```dart title="brokers.dart" file=<rootDir>/../packages/stem/example/docs_snippets/lib/brokers.dart#brokers-sqlite
 
 ```
+
+## Recovery timing (per backend)
+
+"Recovery" after a worker crash is not instant anywhere: a delivery only
+becomes visible again after its visibility/lease timeout expires, and each
+adapter then polls or sweeps on its own cadence. Defaults below are the
+adapter constructors' defaults — every value is configurable.
+
+| Backend | Visibility/lease (default) | Reclaim mechanism | Poll/sweep cadence (default) |
+| --- | --- | --- | --- |
+| Redis Streams | 30s | `XAUTOCLAIM` reclaim after lease expiry | claim interval 30s |
+| Postgres | 30s | `locked_until` lease + sweeper | poll 500ms, sweeper 10s |
+| SQLite | 30s | row lock + sweeper | poll 250ms, sweeper 10s |
+| In-memory | 30s | claim timer | claim interval 5s |
+
+Budget your recovery expectations accordingly: worst-case redelivery latency
+is roughly lease expiry plus one poll/sweep/claim cycle. In-memory recovery
+is process-local only — a restarted process has no state to recover.

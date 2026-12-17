@@ -9,6 +9,10 @@ corresponding `stem.dart` import and definitions from the runnable examples.
 
 ## Supported context injection points
 
+- closure workflows: `StemWorkflowContext` (the `ctx.step`/`sleep`/
+  `waitSignal` surface)
+- hosted workflows: `HostedWorkflowContext` (same vocabulary, plus
+  `awaitEvent`)
 - flow steps: `FlowContext` or `WorkflowExecutionContext`
 - script runs: `WorkflowScriptContext`
 - script checkpoints: `WorkflowScriptStepContext` or

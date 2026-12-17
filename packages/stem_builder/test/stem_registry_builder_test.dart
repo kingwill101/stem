@@ -1199,6 +1199,130 @@ Future<void> badTask(
     );
   });
 
+  test('rejects optional positional task parameters', () async {
+    const input = '''
+import 'package:stem/stem.dart';
+
+part 'workflows.stem.g.dart';
+
+@TaskDefn()
+Future<int> badTask(TaskInvocationContext ctx, [int? x]) async => x ?? 0;
+''';
+
+    final result = await testBuilder(
+      stemRegistryBuilder(BuilderOptions.empty),
+      {'stem_builder|lib/workflows.dart': input},
+      rootPackage: 'stem_builder',
+      readerWriter: TestReaderWriter(rootPackage: 'stem_builder')
+        ..testing.writeString(AssetId('stem', 'lib/stem.dart'), stubStem),
+    );
+    expect(result.succeeded, isFalse);
+    expect(
+      result.errors.join('\n'),
+      contains('only supports required positional'),
+    );
+  });
+
+  test('rejects named task parameters', () async {
+    const input = '''
+import 'package:stem/stem.dart';
+
+part 'workflows.stem.g.dart';
+
+@TaskDefn()
+Future<int> badTask(TaskInvocationContext ctx, {required int x}) async => x;
+''';
+
+    final result = await testBuilder(
+      stemRegistryBuilder(BuilderOptions.empty),
+      {'stem_builder|lib/workflows.dart': input},
+      rootPackage: 'stem_builder',
+      readerWriter: TestReaderWriter(rootPackage: 'stem_builder')
+        ..testing.writeString(AssetId('stem', 'lib/stem.dart'), stubStem),
+    );
+    expect(result.succeeded, isFalse);
+    expect(
+      result.errors.join('\n'),
+      contains('only supports required positional'),
+    );
+  });
+
+  test('rejects set task parameters without a codec binding', () async {
+    const input = '''
+import 'package:stem/stem.dart';
+
+part 'workflows.stem.g.dart';
+
+@TaskDefn()
+Future<int> badTask(TaskInvocationContext ctx, Set<String> xs) async =>
+    xs.length;
+''';
+
+    final result = await testBuilder(
+      stemRegistryBuilder(BuilderOptions.empty),
+      {'stem_builder|lib/workflows.dart': input},
+      rootPackage: 'stem_builder',
+      readerWriter: TestReaderWriter(rootPackage: 'stem_builder')
+        ..testing.writeString(AssetId('stem', 'lib/stem.dart'), stubStem),
+    );
+    expect(result.succeeded, isFalse);
+    expect(
+      result.errors.join('\n'),
+      contains('serializable or codec-backed DTO type'),
+    );
+  });
+
+  test('rejects record task parameters without a codec binding', () async {
+    const input = '''
+import 'package:stem/stem.dart';
+
+part 'workflows.stem.g.dart';
+
+@TaskDefn()
+Future<int> badTask(TaskInvocationContext ctx, (String, int) pair) async => 0;
+''';
+
+    final result = await testBuilder(
+      stemRegistryBuilder(BuilderOptions.empty),
+      {'stem_builder|lib/workflows.dart': input},
+      rootPackage: 'stem_builder',
+      readerWriter: TestReaderWriter(rootPackage: 'stem_builder')
+        ..testing.writeString(AssetId('stem', 'lib/stem.dart'), stubStem),
+    );
+    expect(result.succeeded, isFalse);
+    expect(
+      result.errors.join('\n'),
+      contains('serializable or codec-backed DTO type'),
+    );
+  });
+
+  test('rejects enum task parameters without a codec binding', () async {
+    const input = '''
+import 'package:stem/stem.dart';
+
+part 'workflows.stem.g.dart';
+
+enum Shade { light, dark }
+
+@TaskDefn()
+Future<int> badTask(TaskInvocationContext ctx, Shade shade) async =>
+    shade.index;
+''';
+
+    final result = await testBuilder(
+      stemRegistryBuilder(BuilderOptions.empty),
+      {'stem_builder|lib/workflows.dart': input},
+      rootPackage: 'stem_builder',
+      readerWriter: TestReaderWriter(rootPackage: 'stem_builder')
+        ..testing.writeString(AssetId('stem', 'lib/stem.dart'), stubStem),
+    );
+    expect(result.succeeded, isFalse);
+    expect(
+      result.errors.join('\n'),
+      contains('serializable or codec-backed DTO type'),
+    );
+  });
+
   test('generates adapters for typed workflow and task parameters', () async {
     const input = '''
 import 'package:stem/stem.dart';

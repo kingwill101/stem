@@ -153,6 +153,7 @@
       repodoc quality:dart --include-flutter --workspace-only
       repodoc standalone:dart
       repodoc standalone:flutter
+      repodoc test:contract
       repodoc test:all "$@"
     '';
   };

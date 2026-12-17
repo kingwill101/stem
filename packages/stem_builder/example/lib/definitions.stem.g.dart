@@ -1,7 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: unused_element, unnecessary_lambdas, omit_local_variable_types, unused_import
 
-part of 'definitions.dart';
+part of "definitions.dart";
 
 final List<Flow> _stemFlows = <Flow>[
   Flow(
@@ -66,9 +66,9 @@ final List<WorkflowScript> _stemScripts = <WorkflowScript>[
         taskNames: [],
       ),
     ],
-    run: (script) => _StemScriptProxy0(
-      script,
-    ).run((_stemRequireArg(script.params, "email") as String)),
+    run: (script) =>
+        _StemScriptProxy0(script)
+            .run((_stemRequireArg(script.params, "email") as String)),
   ),
 ];
 
@@ -118,7 +118,7 @@ Future<Object?> _stemTaskAdapter0(
   TaskInvocationContext context,
   Map<String, Object?> args,
 ) async {
-  return await Future<Object?>.value(builderPingTask());
+  return await Future<Object?>.sync(() => builderPingTask());
 }
 
 abstract final class StemTaskDefinitions {
@@ -141,18 +141,21 @@ abstract final class StemTaskDefinitions {
 final List<TypedTaskHandler<Object?, Object?>> _stemTasks =
     <TypedTaskHandler<Object?, Object?>>[
       StemTaskDefinitions.builderExampleTask.handler(
-        entrypoint: (context, args) => builderExampleTask(
-          _stemTaskInvocationContext(
-            context,
-            StemTaskDefinitions.builderExampleTask.encodeArgs(args),
+        entrypoint: (context, args) => Future<Object?>.sync(
+          () => builderExampleTask(
+            _stemTaskInvocationContext(
+              context,
+              StemTaskDefinitions.builderExampleTask.encodeArgs(args),
+            ),
+            args,
           ),
-          args,
         ),
         executionMode: TaskExecutionMode.isolate,
         isolateEntrypoint: builderExampleTask,
       ),
       StemTaskDefinitions.builderExamplePing.asDefinition.handler(
-        entrypoint: (context, args) => builderPingTask(),
+        entrypoint: (context, args) =>
+            Future<String>.sync(() => builderPingTask()),
         executionMode: TaskExecutionMode.isolate,
         isolateEntrypoint: _stemTaskAdapter0,
       ),

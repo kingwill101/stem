@@ -8,10 +8,13 @@ slug: /core-concepts/tasks
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Tasks are the units of work executed by Stem workers. In the common path, you
-provide handlers directly via `tasks: [...]` on `Stem`, `Worker`, `StemApp`, or
-`StemClient`. Handlers expose metadata through `TaskOptions`, which control
-routing, retry behavior, timeouts, and isolation.
+Tasks are the units of work executed by Stem workers. In the common path,
+you register a closure with `StemApp.task` (or bind a generated
+`TaskDefinition` with `StemTaskHandle.fromDefinition`) and producers enqueue
+through the typed handle. Handlers can also be provided directly via
+`tasks: [...]` on `Stem`, `Worker`, `StemApp`, or `StemClient`. Handlers
+expose metadata through `TaskOptions`, which control routing, retry
+behavior, timeouts, and isolation.
 
 ## Providing Handlers
 
@@ -37,9 +40,11 @@ routing, retry behavior, timeouts, and isolation.
 Stem ships with `TaskDefinition<TArgs, TResult>` so producers get compile-time
 checks for required arguments and result types. A definition bundles the task
 name, argument encoder, optional metadata, and default `TaskOptions`. For the
-common path, use the direct
+common path, bind the definition to its app
+(`StemTaskHandle.fromDefinition(app, definition)`) and enqueue through the
+handle's `run`/`delay`; the direct
 `definition.enqueue(stem, args)` / `definition.enqueueAndWait(...)`
-helpers. When you need a reusable prebuilt request, use
+helpers remain for definition-only call sites. When you need a reusable prebuilt request, use
 `definition.buildCall(args, ...)` and hand the resulting `TaskCall` to any
 `TaskResultCaller` / `TaskEnqueuer` surface. Treat `TaskCall` as the
 explicit low-level transport object, not the normal happy path:

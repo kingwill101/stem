@@ -5,15 +5,17 @@ sidebar_position: 3
 slug: /getting-started/first-steps
 ---
 
-Use a generated task for an independent job such as an email, thumbnail, or
-webhook. For a function-first, multi-step process, use the [hosted workflow
-quick start](./quick-start.md).
+Use a closure task for an independent job such as an email, thumbnail, or
+webhook: `app.task(name, handler)` from the [quick start](./quick-start.md)
+gives application code a typed handle whose worker runs the registered
+handler. Generated definitions (`stem_builder`) bind to the same handle
+surface via `StemTaskHandle.fromDefinition`. For a function-first,
+multi-step process, use closure workflows or the hosted workflow guide.
 
 ## The task shape
 
-A task definition describes its name and input. A generated task reference
-gives application code a typed enqueue method; the worker runs the registered
-handler:
+A task definition describes its name and input. The handle gives application
+code a typed enqueue method; the worker runs the registered handler:
 
 ```text
 producer -> broker -> worker -> result backend

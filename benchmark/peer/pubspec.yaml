@@ -1,0 +1,15 @@
+name: stem_peer_benchmarks
+description: "Same-machine hello-world throughput comparison: Stem vs durable_queue."
+publish_to: none
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+dependencies:
+  stem:
+    path: ../../packages/stem
+  durable_queue: ^1.1.3
+
+dependency_overrides:
+  stem:
+    path: ../../packages/stem

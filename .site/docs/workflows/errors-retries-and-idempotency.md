@@ -4,6 +4,9 @@ title: Errors, Retries, and Idempotency
 
 Durable orchestration only works if replayed code is safe. In Stem, that means
 understanding where retries happen and where you need idempotent boundaries.
+For closure workflows, `ctx.step(name, body, retry: WorkflowRetryPolicy(...))`
+controls checkpoint retries, and completed steps are not re-executed on
+replay — see [Getting Started](./getting-started.md).
 
 ## Flow retries
 

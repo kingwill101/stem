@@ -5,6 +5,8 @@ title: Suspensions and Events
 Suspension is where workflows differ from normal queue consumers. A workflow
 can stop executing, persist its state, and resume later on the same worker or a
 different worker. Suspension is durable state, not a blocked Dart `Future`.
+Closure workflows reach the same boundaries through `ctx.sleep(...)` and
+`ctx.waitSignal(topic)`; the lower-level helpers below are what those call.
 
 ## Sleep
 
