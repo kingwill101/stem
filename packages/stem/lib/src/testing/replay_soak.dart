@@ -152,10 +152,7 @@ Future<R> replaySoakWorkflow<I, S, R>({
   late final R actual;
   late final Map<String, Object?> actualSteps;
   try {
-    actual = await emitUntilDone(
-      secondApp,
-      (await secondHandle.observe(runId)).result,
-    );
+    actual = await emitUntilDone(secondApp, secondHandle.observe(runId));
     actualSteps = await _stepValues(soakStore, runId);
   } finally {
     await secondHandle.close();
