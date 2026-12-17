@@ -147,9 +147,8 @@ void main() {
     );
     expect(jsonExit, 0);
     final results = jsonDecode(jsonBuffer.toString()) as List;
-    final broker = results.singleWhere(
-      (r) => (r as Map)['component'] == 'broker',
-    ) as Map;
+    final broker =
+        results.singleWhere((r) => (r as Map)['component'] == 'broker') as Map;
     final context = broker['context'] as Map;
     expect(context['adapter'], 'memory');
     expect(context['supportsDurableBroadcastFanout'], isFalse);

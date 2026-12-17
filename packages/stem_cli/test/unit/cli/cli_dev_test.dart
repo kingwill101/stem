@@ -5,21 +5,24 @@ import 'package:stem_cli/stem_cli.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('stem dev without an embedder entrypoint guides to runStemDev', () async {
-    final out = StringBuffer();
-    final err = StringBuffer();
+  test(
+    'stem dev without an embedder entrypoint guides to runStemDev',
+    () async {
+      final out = StringBuffer();
+      final err = StringBuffer();
 
-    final exitCode = await runStemCli(
-      ['dev'],
-      out: out,
-      err: err,
-      environment: const {},
-    );
+      final exitCode = await runStemCli(
+        ['dev'],
+        out: out,
+        err: err,
+        environment: const {},
+      );
 
-    expect(exitCode, 64);
-    expect(err.toString(), contains('runStemDev'));
-    expect(err.toString(), contains('cannot embed them'));
-  });
+      expect(exitCode, 64);
+      expect(err.toString(), contains('runStemDev'));
+      expect(err.toString(), contains('cannot embed them'));
+    },
+  );
 
   test('stem dev with a builder runs the loop until the app closes', () async {
     final definition = TaskDefinition<String, String>(

@@ -205,8 +205,7 @@ class HealthCommand extends Command<int> {
         } else {
           io.error(message);
         }
-        if (result.component == 'broker' &&
-            result.context['adapter'] != null) {
+        if (result.component == 'broker' && result.context['adapter'] != null) {
           io.writeln('       ${_capabilitySummary(result.context)}');
         }
         if (!result.success && result.context.isNotEmpty) {
